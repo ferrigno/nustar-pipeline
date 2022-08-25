@@ -115,7 +115,11 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, spec_
 	logger.info("Spectrum flag %r" % (spec_flag))
 	logger.info("Lightcurve flag %r" % (lc_flag))
 
+	outdir_pipeline = outdir_base + "_pipeline"
+	logger.info("The output of standard pipelines are in " + outdir_pipeline)
+
 	if pipeline_flag:
+
 		# logfile_name =
 		prepare_outdir(outdir_pipeline)
 		# logfile = open(logfile_name, 'w')
@@ -306,6 +310,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, spec_
 		run(cmd)
 
 		#logfile.close()
+	return 0
 
 
 if __name__ == "__main__":
@@ -342,9 +347,9 @@ if __name__ == "__main__":
 	parser.add_argument("--write_baryevtfile", help="write barycentric corrected event files (in lightcurve)",
 						action='store_true')
 
-	parser.add_argument("--pipeline_outdir",
-						help='Location of pipeline products (_pipeline will be added) default is equal to outdir',
-						type=str, default='outdir')
+	# parser.add_argument("--pipeline_outdir",
+	# 					help='Location of pipeline products (_pipeline will be added) default is equal to outdir',
+	# 					type=str, default='outdir')
 	parser.add_argument("--repository", help='Location of the repository', type=str,
 						default='/gpfs0/ferrigno/NuSTAR/Repository')
 
@@ -383,17 +388,12 @@ if __name__ == "__main__":
 	t_bin = args.timebin
 	e_min = args.eMin
 	e_max = args.eMax
-
 	user_gti_file = args.usergti
-
-	if args.pipeline_outdir == 'outdir':
-		outdir_pipeline = outdir_base + "_pipeline"
-	else:
-		outdir_pipeline = args.pipeline_outdir + "_pipeline"
 
 	out = wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag, spec_flag, lc_flag,
 				 ds9_flag, ra_back, dec_back, radius, write_baryevtfile_flag, filter_evt_flag,
 				 user_gti_file, repository_location, t_bin, e_min, e_max)
+
 	if out != 0:
 		sys.exit(out)
 
