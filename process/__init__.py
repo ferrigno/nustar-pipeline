@@ -84,6 +84,10 @@ def run(command):
 	logger.info("Command '%s' finished with exit value %d" % (command, ret_value))
 	return ret_value
 
+def get_data(obsid):
+	cmd="wget -q -nH --no-check-certificate --cut-dirs=6 -r -l0 -c -N -np -R 'index*' -erobots=off --retr-symlinks https://heasarc.gsfc.nasa.gov/FTP/nustar/data/obs/"+obsid[1:3]+"/"+obsid[0]+"/"+obsid+"/"
+	return run(cmd)
+
 def write_region(fname, ra, dec, src_flag, ra_back=-1, dec_back=-1, radius=120):
 	ff=open(fname,'w')
 	ff.write("global color=green dashlist=8 3 width=1 font=\"helvetica 10 normal roman\" select=1 highlite=1 dash=0 fixed=0 edit=1 move=1 delete=1 include=1 source=1\nfk5\n")
