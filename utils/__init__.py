@@ -1,7 +1,5 @@
 import sys, os
-from glob import glob
 from time import gmtime, strftime
-import subprocess
 import numpy as np
 import logging
 
@@ -12,7 +10,6 @@ handlers = [stdout_handler, file_handler]
 logging.basicConfig(level=logging.INFO, format=' %(levelname)s - %(message)s', handlers=handlers)
 #[%(asctime)s] {%(filename)s:%(lineno)d}
 logger = logging.getLogger()
-
 
 from subprocess import Popen, PIPE, STDOUT
 
@@ -25,7 +22,7 @@ shell_cmd = os.environ['HOME'] + '/Soft/timingsuite/dist/Debug/GNU-MacOSX/timing
 
 def run(cmd=shell_cmd):
     logger.info("------------------------------------------------------------------------------------------------\n")
-    logger.info("**** running %s ****\n"%cmd)
+    logger.info("**** running %s ****\n" % cmd)
     #out=subprocess.call(cmd, stdout=logger, stderr=logger, shell=True)
     process = Popen(cmd, stdout=PIPE, stderr=STDOUT, shell=True)
     with process.stdout:
@@ -34,7 +31,7 @@ def run(cmd=shell_cmd):
 
     logger.info("------------------------------------------------------------------------------------------------\n")
 
-    logger.info("Command '%s' finished with exit value %d"%(cmd,out))
+    logger.info("Command '%s' finished with exit value %d" % (cmd, out))
 
     return out
 
