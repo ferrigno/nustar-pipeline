@@ -7,8 +7,8 @@ if {'pytest', 'test', 'ptr'}.intersection(sys.argv):
     setup_requires.append('pytest-runner')
 
 
-setup(description="adaptivelcbin",
+setup(description="nustar-pipeline",
       long_description=open('README.md').read(),
-      version='0.1.8',
+      version='0.1.0',
       include_package_data=True,
       setup_requires=setup_requires)

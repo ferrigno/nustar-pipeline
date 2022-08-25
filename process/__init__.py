@@ -9,6 +9,16 @@ import glob
 
 import argparse
 
+import logging
+
+file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
+stdout_handler = logging.StreamHandler(sys.stdout)
+handlers = [stdout_handler, file_handler]
+
+logging.basicConfig(level=logging.INFO, format=' %(levelname)s - %(message)s', handlers=handlers)
+#[%(asctime)s] {%(filename)s:%(lineno)d}
+logger = logging.getLogger()
+
 help=sys.argv[0]+'\n'
 help+='\n'
 help+='Process Nustar repository and extracts only LC and image or also spectrum with background\n'
