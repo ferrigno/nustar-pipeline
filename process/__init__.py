@@ -69,17 +69,19 @@ def prepare_outdir(outdir):
 	# time_stamp=strftime("%Y-%m-%dT%H:%M:%S", gmtime())
 	# return outdir+"/logfile_"+time_stamp+".txt"
 
-
 def run(command):
+	#source $CALDB/software/tools/caldbinit.sh;
+	true_command = 'export HEADASNOQUERY="";export HEADASPROMPT=/dev/nul;' + \
+		command
 	logger.info("------------------------------------------------------------------------------------------------\n")
 	logger.info("**** running %s ****\n" % command)
 	#out=subprocess.call(cmd, stdout=logger, stderr=logger, shell=True)
-	process = Popen(command, stdout=PIPE, stderr=STDOUT, shell=True)
+	process = Popen(true_command, stdout=PIPE, stderr=STDOUT, shell=True)
 	with process.stdout:
 		log_subprocess_output(process.stdout)
 	ret_value = process.wait()  # 0 means success
 	logger.info("------------------------------------------------------------------------------------------------\n")
-	logger.info("Command '%s' finished with exit value %d" % (command, out))
+	logger.info("Command '%s' finished with exit value %d" % (command, ret_value))
 	return ret_value
 
 def write_region(fname, ra, dec, src_flag, ra_back=-1, dec_back=-1, radius=120):
