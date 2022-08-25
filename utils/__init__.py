@@ -355,3 +355,15 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=100):
 
     return np.std(sim_phi0), np.std(sim_phi0_2,), np.std(sim_A), np.std(sim_A2)
 
+def get_target_coords_extern(input_name):
+    from astroquery.simbad import Simbad
+    from astropy import units as u
+    from astropy.coordinates import SkyCoord
+
+    name = input_name
+    simbad = Simbad.query_object(name)
+    c = SkyCoord(simbad['RA'], simbad['DEC'], unit=[u.hour, u.deg])
+    c.fk5
+    logger.info("Coordinates for %s are RA=%.4f, Dec=%.4f" % (name, c.ra.deg[0], c.dec.deg[0]))
+
+    return c.ra.deg[0], c.dec.deg[0]
