@@ -319,7 +319,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, spec_
 	return 0
 
 
-if __name__ == "__main__":
+def process():
 	help = sys.argv[0] + '\n'
 	help += '\n'
 	help += 'Process Nustar repository and extracts only LC and image or also spectrum with background\n'
@@ -403,5 +403,19 @@ if __name__ == "__main__":
 	if out != 0:
 		sys.exit(out)
 
+def script_data():
+	help = "get_data.py OBSID\n"
 
+	if len(sys.argv) < 2:
+		print(help)
+		sys.exit(1)
+
+	obsid = sys.argv[1]
+
+	from nustarpipeline import process
+
+	process.get_data(obsid)
+
+if __name__ == "__main__":
+	process()
 
