@@ -72,13 +72,31 @@ n
 0
 '''
 
+efold_orbit_cmd='''14
+1
+list_evt.txt
+%f
+%f
+ef_pipe
+y
+%s
+%d
 
-def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A'):
+%f
+%f
+1
+0
+'''
+
+def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A',orbitfile=None):
     with open('list_evt.txt', 'w') as ff:
         ff.write('source%s.evt' % unit)
 
     with open('timing_cmd.txt', 'w') as ff:
-        ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max))
+        if orbitfile is None:
+            ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max))
+        else:
+            ff.write(efold_orbit_cmd % (min_en, max_en,orbitfile, n_bins, nu_min, nu_max))
 
     run()
 
