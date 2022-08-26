@@ -35,6 +35,32 @@ def run(cmd=shell_cmd):
 
     return out
 
+def get_obsids(src):
+    from astroquery.heasarc import Heasarc
+    from astropy.io import ascii
+    heasarc = Heasarc()
+    payload = heasarc._args_to_payload(mission='numaster', entry=src, radius='10 arcmin')
+    table = heasarc.query_async(payload)
+
+    table_body = table.content.decode().split('END')[-1].strip().split('\n')
+    table_body_clean = [cc for cc in table_body if 'SCIENCE' in cc and 'archived' in cc]
+    logger.info("************************************")
+    logger.info(src)
+    logger.info("************************************")
+    logger.info(table_body_clean)
+    logger.info("************************************")
+
+    try:
+        data = ascii.read(table_body_clean, format='fixed_width_no_header', delimiter=' ')
+        logger.info(data['col5'])
+        output = [str(x) for x in data['col5'].data]
+    except:
+        logger.warning('No OBSIDS')
+        output =[]
+
+    return output
+
+
 def plot_periodogram():
     with open('ef_pipe_periodogram_f.qdp') as ff:
         qdp_lines = ff.readlines()
