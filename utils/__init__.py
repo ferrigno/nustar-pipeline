@@ -40,7 +40,7 @@ def plot_periodogram():
         qdp_lines = ff.readlines()
     with open('tmp.qdp', 'w') as ff:
         ff.write(qdp_lines[0])
-        ff.write('cpd tmp.png/PNG\n')
+        ff.write('cpd tmp.gif/GIF\n')
         ff.write('scr white\n')
         ff.write('ma 17 on\n')
         ff.write('time off\n')
@@ -54,7 +54,7 @@ def plot_periodogram():
     run("qdp tmp.qdp")
     from IPython.display import Image
     from IPython.display import display
-    _ = display(Image(filename='tmp.png', format="png"))
+    _ = display(Image(filename='tmp.gif', format="gif"))
 
 
 efold_cmd='''14
