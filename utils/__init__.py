@@ -272,7 +272,7 @@ def pulse_fraction_from_data_min_max(x,dx):
 
     return pulsed_frac, dpulsed_frac
 
-def plot_matrix_as_image(ee, pp, kind='E', normalize=True):
+def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None):
     pp1 = pp.copy()
     if normalize:
         for i in range(pp.shape[0]):
@@ -285,12 +285,15 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True):
     import matplotlib.pyplot as plt
     plt.figure()
     plt.contourf(phi, ee, pp1)
-    plt.yscale('log')
+
     plt.xlabel('Phase')
     if kind=='E':
+        plt.yscale('log')
         plt.ylabel('Energy [keV]')
     elif kind=='T':
         plt.ylabel('Time [s]')
+    if outfile is not None:
+        plt.savefig(outfile)
 
 def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False):
 
