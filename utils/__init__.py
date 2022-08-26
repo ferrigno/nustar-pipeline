@@ -24,7 +24,7 @@ def run(cmd=shell_cmd):
     logger.info("------------------------------------------------------------------------------------------------\n")
     logger.info("**** running %s ****\n" % cmd)
     #out=subprocess.call(cmd, stdout=logger, stderr=logger, shell=True)
-    process = Popen(cmd, stdout=PIPE, stderr=STDOUT, shell=True)
+    process = Popen('export DYLD_LIBRARY_PATH=$HEADAS/lib;'+cmd, stdout=PIPE, stderr=STDOUT, shell=True)
     with process.stdout:
         log_subprocess_output(process.stdout)
     out = process.wait()  # 0 means success
