@@ -61,6 +61,35 @@ def get_obsids(src):
 
     return output
 
+def make_basic_fit():
+    ff = open('files.xcm', 'w')
+    ff.write('stati cstat\n')
+    ff.write('data 1:1 FPMA_sr_rbn.pi\n')
+    ff.write('data 2:2 FPMB_sr_rbn.pi\n')
+    ff.write('ignore bad\n')
+    ff.write('ignore *:**-3.0,70.0-**\n')
+    ff.write('abun wilm\nmodel tbabs*high*peg')
+    ff.write('\n\n\n\n\n3\n70\n1\n\n\n\n\n3\n70\n1,.1\n\n')
+    ff.write('query yes\n')
+    ff.write('freeze 2,3\nfit\n\n')
+    ff.write('tha 2,3\nfit\n\n')
+    ff.write('rm -f mod_base.xcm\nsave mod mod_base.xcm\n')
+    ff.write('setpl ene\ncpd /XW\npl ld del\n')
+    ff.close()
+
+    with open('files.xcm') as fi:
+        xspec_commands = fi.readlines()
+
+    with open('files-auto.xcm', 'w') as ff:
+        for ss in xspec_commands[:-2]:
+            ff.write(ss)
+        ff.write('cpd basic-plot.gif/GIF\nplot ld del\n')
+        ff.write('quit\n\n')
+    logger.debug(xspec_commands)
+    run('xspec - files-auto.xcm')
+    from IPython.display import Image
+    from IPython.display import display
+    _ = display(Image(filename='basic-plot.gif_2', format="gif"))
 
 def plot_periodogram():
     with open('ef_pipe_periodogram_f.qdp') as ff:
@@ -209,7 +238,7 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
         logger.debug(i1)
         for i2 in range(i1 + 1, len(e_min)):
 
-            s_n = np.sum(p1) / np.sqrt(np.sum(dp1 ** 2))
+            s_n = np.sum(np.abs(p1)) / np.sqrt(np.sum(dp1 ** 2))
             logger.debug(s_n)
             if s_n >= min_s_n or i2 == len(e_min) - 1:
                 new_pulses.append(p1/float(i2-i1_store))
@@ -316,8 +345,26 @@ def pulse_fraction_from_data_min_max(x,dx):
     dpulsed_frac = 2*np.sqrt((x[i_max]/tmp1**2)**2 * dx[i_max]**2 + (x[i_min]/tmp1**2)**2 * dx[i_min]**2)
 
     return pulsed_frac, dpulsed_frac
+import matplotlib.cm
+def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
+                         sliders=False, n_levels=30):
+    '''
 
-def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None):
+    :param ee: y-scale (time or energy)
+    :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
+    :param kind: * 'E' energy phase
+                 * 'T' Time-phase
+                 * 'NE' energy phase with energy normalized to the cyclotron energy
+    :param normalize: normalize each pulse at its average and divide by the standard deviation
+    :param outfile: the file to save the figure as image (optional)
+    ;param cmap the colormap of matplotlib, defaults to matplotlib.cm.gist_earth
+    ;param slider if True uses sliders
+    ;param n_level the number of linearly spaced contour levels
+    :return:
+    '''
+    from matplotlib.widgets import Slider
+    if pp.shape[0] != len(ee):
+        raise ImportError('len(ee) [%d] != # rows pp [%d]' % (len(ee), pp.shape[0]))
     pp1 = pp.copy()
     if normalize:
         for i in range(pp.shape[0]):
@@ -329,16 +376,40 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None):
     phi = np.linspace(0, 1, pp.shape[1])
     import matplotlib.pyplot as plt
     plt.figure()
-    plt.contourf(phi, ee, pp1)
+    levels = np.linspace(np.min(pp), np.max(pp), n_levels)
+    cs = plt.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
+                           extend="both", zorder=0)
+    cs.cmap.set_under('k')
+    cs.set_clim(np.min(levels), np.max(levels))
+    cb = plt.colorbar(cs)
 
     plt.xlabel('Phase')
-    if kind=='E':
+    if kind == 'E':
         plt.yscale('log')
         plt.ylabel('Energy [keV]')
-    elif kind=='T':
+    elif kind == 'T':
         plt.ylabel('Time [s]')
+    elif kind == 'NE':
+        plt.yscale('log')
+        plt.ylabel('$E/E_\\mathrm{Cyc}$')
     if outfile is not None:
         plt.savefig(outfile)
+
+    if sliders:
+        # Nice to have : slider
+        cmin = plt.axes([0.05, 0.95, 0.3, 0.02])
+        cmax = plt.axes([0.65, 0.95, 0.3, 0.02])
+        data_min = pp[np.isfinite(pp)].min()
+        data_max = pp[np.isfinite(pp)].max()
+        smin = Slider(cmin, 'Min', data_min, data_max, valinit=1., orientation='horizontal')
+        smax = Slider(cmax, 'Max', data_min, data_max, valinit=10., orientation='horizontal')
+        def update(x):
+            if smin.val < smax.val:
+                cs.set_clim(smin.val, smax.val)
+
+        smin.on_changed(update)
+        smax.on_changed(update)
+
 
 def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False):
 
