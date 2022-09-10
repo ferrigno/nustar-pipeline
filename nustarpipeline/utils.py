@@ -271,14 +271,14 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
 
             s_n = np.sum(np.abs(p1)) / np.sqrt(np.sum(dp1 ** 2))
             logger.debug(s_n)
-            print(np.sum(np.abs(p1)), np.sqrt(np.sum(dp1 ** 2)), s_n)
+            #print(np.sum(np.abs(p1)), np.sqrt(np.sum(dp1 ** 2)), s_n)
             if s_n >= min_s_n or i2 == len(e_min) - 1:
                 new_pulses.append(p1/float(i2-i1_store))
                 dnew_pulses.append(dp1/float(i2-i1_store))
                 new_e_mins.append(e_min[i1_store])
                 new_e_maxs.append(e_max[i2 - 1])
                 logger.debug("Boom", s_n, i1_store, i2)
-                print("Boom", s_n, i1_store, i2)
+                #print("Boom", s_n, i1_store, i2)
                 i1 = i2
                 break
             else:
@@ -288,7 +288,7 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
                 i1 = i2 - 1
 
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
-    print('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
+    #print('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
 
     return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
 
@@ -369,6 +369,46 @@ def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
         simul_rms.append(pulse_fraction_from_data_rms(fp, counts_err, n_harm))
 
     return np.std(simul_rms)
+
+
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False):
+    '''
+    Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at beter than level
+    :param x:
+    :param dx:
+    :param level:
+    :param n_harm_min:
+    :param plot:
+    :return: pulsed fraction
+    '''
+    # import scipy.stats.chisquare as chi2
+    from scipy.stats import chi2
+    n = len(x)
+
+    fft = np.fft.fft(x)
+
+    for n_harm in range(n_harm_min, int(np.floor(n / 2))):
+        mask = np.ones(n, dtype=np.cdouble)
+        mask[n_harm:-(n_harm - 1)] = 0 + 0j
+        ifft = np.fft.ifft(fft * mask)
+        y = np.real(ifft)
+
+        chi2_val = np.sum(((x - y) / dx) ** 2)
+        dof = 1 + 2 * (n_harm - 1)
+        if chi2.cdf(chi2_val, dof) < level:
+            break
+
+    a = np.absolute(fft) / n
+    pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
+
+    if plot:
+        import matplotlib.pyplot as plt
+        plt.figure()
+        f = np.linspace(0, 1, n)
+        plt.errorbar(f, x, yerr=dx, marker='.')
+        plt.plot(f, y)
+
+    return pulsed_frac
 
 def pulse_fraction_from_data_min_max(x,dx):
 
