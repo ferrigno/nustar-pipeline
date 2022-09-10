@@ -144,17 +144,20 @@ y
 0
 '''
 
-def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A',orbitfile=None):
-    with open('list_evt.txt', 'w') as ff:
-        ff.write('source%s.evt' % unit)
+def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A',orbitfile=None,
+                        actual_search=True):
 
-    with open('timing_cmd.txt', 'w') as ff:
-        if orbitfile is None:
-            ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max))
-        else:
-            ff.write(efold_orbit_cmd % (min_en, max_en,orbitfile, n_bins, nu_min, nu_max))
+    if actual_search:
+        with open('list_evt.txt', 'w') as ff:
+            ff.write('source%s.evt' % unit)
 
-    run()
+        with open('timing_cmd.txt', 'w') as ff:
+            if orbitfile is None:
+                ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max))
+            else:
+                ff.write(efold_orbit_cmd % (min_en, max_en,orbitfile, n_bins, nu_min, nu_max))
+
+        run()
 
     plot_periodogram()
 
@@ -212,6 +215,33 @@ n
 %f
 '''
 
+
+def get_ind_combine_engine(x1, x2):
+    ind1 = []
+    ind2 = []
+    n_removed = 0
+    for i in range(len(x1)):
+        for j in range(max((i - n_removed), 0), len(x2)):
+            not_found = True
+            if x1[i] == x2[j]:
+                ind1.append(i)
+                ind2.append(j)
+                not_found = False
+                break
+            if not_found:
+                logger.debug("Remove ", i)
+                n_removed += 1
+    return ind1, ind2
+
+
+def get_ind_combine(t_minA, t_minB):
+    if len(t_minA) == len(t_minB):
+        return np.arange(len(t_minA)), np.arange(len(t_minB))
+    elif len(t_minA) < len(t_minB):
+        return get_ind_combine_engine(t_minA, t_minB)
+    else:
+        return get_ind_combine_engine(t_minB, t_minA)
+
 def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32):
     for tt in ['source', 'background']:
         for unit in ['A', 'B']:
@@ -235,17 +265,20 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
         p1 = pp[i1, :]
         dp1 = dpp[i1, :]
         i1_store = i1
+        #print(i1)
         logger.debug(i1)
         for i2 in range(i1 + 1, len(e_min)):
 
             s_n = np.sum(np.abs(p1)) / np.sqrt(np.sum(dp1 ** 2))
             logger.debug(s_n)
+            print(np.sum(np.abs(p1)), np.sqrt(np.sum(dp1 ** 2)), s_n)
             if s_n >= min_s_n or i2 == len(e_min) - 1:
                 new_pulses.append(p1/float(i2-i1_store))
                 dnew_pulses.append(dp1/float(i2-i1_store))
                 new_e_mins.append(e_min[i1_store])
                 new_e_maxs.append(e_max[i2 - 1])
                 logger.debug("Boom", s_n, i1_store, i2)
+                print("Boom", s_n, i1_store, i2)
                 i1 = i2
                 break
             else:
@@ -255,6 +288,7 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
                 i1 = i2 - 1
 
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
+    print('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
 
     return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
 
@@ -358,10 +392,11 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     :param normalize: normalize each pulse at its average and divide by the standard deviation
     :param outfile: the file to save the figure as image (optional)
     ;param cmap the colormap of matplotlib, defaults to matplotlib.cm.gist_earth
-    ;param slider if True uses sliders
-    ;param n_level the number of linearly spaced contour levels
+    ;param sliders if True uses sliders
+    ;param n_levels the number of linearly spaced contour levels
     :return:
     '''
+
     from matplotlib.widgets import Slider
     if pp.shape[0] != len(ee):
         raise ImportError('len(ee) [%d] != # rows pp [%d]' % (len(ee), pp.shape[0]))
@@ -411,14 +446,24 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
         smax.on_changed(update)
 
 
-def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False):
+def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False, offset=0):
+    '''
+
+    :param t: time or energy array
+    :param pp: time-phase or energy-phase matrix
+    :param dpp: uncertainty on time-phase or energy-phase matrix
+    :param kind: 'E' or 'T'
+    :param normalize: normalize the pulses to mean and standard deviation
+    :param offset: Offset between on profile and the following one
+    :return:
+    '''
 
     pt = pp.copy()
     dpt = dpp.copy()
     if normalize:
         for i in range(pp.shape[0]):
             x = pp[i, :]
-            dx = pp[i, :]
+            dx = dpp[i, :]
             m = np.mean(x)
             s = np.std(x)
             pt[i, :] = (x - m) / s
@@ -426,19 +471,23 @@ def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False):
 
     import matplotlib.pyplot as plt
     plt.figure()
-    phi = np.linspace(0, 1, pt.shape[1])
+    phi = np.linspace(0, 2, 2*pt.shape[1])
 
+    plot_pt = np.tile(pt, 2)
+    plot_dpt = np.tile(dpt, 2)
+
+    total_offset = 0
     for i in range(pt.shape[0]):
 
-        y = pt[i, :]
-        dy = dpt[i, :]
+        y = plot_pt[i, :]
+        dy = plot_dpt[i, :]
         if np.sum(dy) > 0:
-            if np.sum(y) / np.sqrt(np.sum(dy ** 2)) > 10:
-                label = "%.0f s" % ( t[i] - t[0])
-                if kind == 'E':
-                    label = "%.0f keV" % t[i]
-                plt.errorbar(phi, y, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='', marker='o', label=label)
-
+            # if np.sum(y) / np.sqrt(np.sum(dy ** 2)) > 10:
+            label = "%.0f s" % ( t[i] - t[0])
+            if kind == 'E':
+                label = "%.0f keV" % t[i]
+            plt.errorbar(phi, y+total_offset, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='-', marker='.', label=label)
+            total_offset += offset
     plt.ylabel('Rate per bin')
     plt.xlabel('Phase')
     plt.legend()
