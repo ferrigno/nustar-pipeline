@@ -249,11 +249,16 @@ def read_and_sum_matrixes(kind, background_difference_limit=5):
     t_minB, t_maxB, ptB, dptB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit)
 
     indA, indB = get_ind_combine(t_minA, t_minB)
+
     t_min = t_minA[indA]
     t_max = t_maxA[indA]
 
     pp = ptA[indA, :] + ptB[indB, :]
     dpp = np.sqrt(dptA[indA, :] ** 2 + dptB[indB, :] ** 2)
+
+    logger.info('Matrix for unit A has size %d x %d ' % (ptA.shape[0], ptA.shape[1]))
+    logger.info('Matrix for unit B has size %d x %d ' % (ptB.shape[0], ptB.shape[1]))
+    logger.info('The combined matrix has size %d x %d' % (pp.shape[0], pp.shape[1]))
 
     return t_min, t_max, pp, dpp
 
@@ -316,7 +321,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32):
 
             run()
 
-def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
+def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50, only_pulsed=False):
 
     new_pulses = []
     dnew_pulses = []
@@ -324,7 +329,11 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50):
     new_e_maxs = []
     i1 = 0
     while i1 < len(e_min) - 1:
-        p1 = pp[i1, :]
+        if only_pulsed:
+            p1 = pp[i1, :] - np.mean(pp[i1, :])
+        else:
+            p1 = pp[i1, :]
+
         dp1 = dpp[i1, :]
         i1_store = i1
         #print(i1)
@@ -487,7 +496,7 @@ def pulse_fraction_from_data_min_max(x,dx):
     return pulsed_frac, dpulsed_frac
 import matplotlib.cm
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
-                         sliders=False, n_levels=30):
+                         sliders=False, n_levels=30, min_level=None, max_level=None):
     '''
 
     :param ee: y-scale (time or energy)
@@ -503,7 +512,10 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     :return:
     '''
 
+    import matplotlib.pyplot as plt
     from matplotlib.widgets import Slider
+    # from matplotlib.widgets import Button
+
     if pp.shape[0] != len(ee):
         raise ImportError('len(ee) [%d] != # rows pp [%d]' % (len(ee), pp.shape[0]))
     pp1 = pp.copy()
@@ -515,9 +527,14 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
             pp1[i, :] = (x - m) / s
 
     phi = np.linspace(0, 1, pp.shape[1])
-    import matplotlib.pyplot as plt
     plt.figure()
-    levels = np.linspace(np.min(pp), np.max(pp), n_levels)
+    # if sliders:
+    #     plt.subplots_adjust(top=0.82)
+    if min_level is None:
+        min_level = np.min(pp1)
+    if max_level is None:
+        max_level = np.max(pp1)
+    levels = np.linspace(min_level, max_level, n_levels)
     cs = plt.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
                            extend="both", zorder=0)
     cs.cmap.set_under('k')
@@ -540,16 +557,28 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
         # Nice to have : slider
         cmin = plt.axes([0.05, 0.95, 0.3, 0.02])
         cmax = plt.axes([0.65, 0.95, 0.3, 0.02])
-        data_min = pp[np.isfinite(pp)].min()
-        data_max = pp[np.isfinite(pp)].max()
-        smin = Slider(cmin, 'Min', data_min, data_max, valinit=1., orientation='horizontal')
-        smax = Slider(cmax, 'Max', data_min, data_max, valinit=10., orientation='horizontal')
+
+        smin = Slider(cmin, 'Min', min_level, max_level, valinit=np.min(levels), orientation='horizontal')
+        smax = Slider(cmax, 'Max', min_level, max_level, valinit=np.max(levels), orientation='horizontal')
+        # areplot = plt.axes([0.4, 0.88, 0.1, 0.05])
+        # bnext = Button(areplot, 'Reset', color='0.55', hovercolor='0.9')
+        n_levels = 10
+
+        # def reset(x):
+        #     smin.reset()
+        #     smax.reset()
+        # cid = bnext.on_clicked(reset)
+
         def update(x):
             if smin.val < smax.val:
                 cs.set_clim(smin.val, smax.val)
 
         smin.on_changed(update)
         smax.on_changed(update)
+
+        return cs
+
+
 
 
 def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False, offset=0):
@@ -583,6 +612,11 @@ def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False, offset=0):
     plot_dpt = np.tile(dpt, 2)
 
     total_offset = 0
+    from matplotlib.colors import hsv_to_rgb
+    from cycler import cycler
+    colors = [hsv_to_rgb([(i * 0.618033988749895) % 1.0, 1, 1])
+              for i in range(pt.shape[0])]
+    plt.rc('axes', prop_cycle=(cycler('color', colors)))
     for i in range(pt.shape[0]):
 
         y = plot_pt[i, :]
@@ -591,12 +625,16 @@ def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False, offset=0):
             # if np.sum(y) / np.sqrt(np.sum(dy ** 2)) > 10:
             label = "%.0f s" % ( t[i] - t[0])
             if kind == 'E':
-                label = "%.0f keV" % t[i]
-            plt.errorbar(phi, y+total_offset, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='-', marker='.', label=label)
+                label = "%.1f keV" % t[i]
+            ebar = plt.errorbar(phi, y+total_offset, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='-',
+                                marker='.', label=label)
+            plt.text(phi[int(plot_pt.shape[1]*0.75)], y[int(plot_pt.shape[1]*0.75)]+total_offset, label,
+                     color=ebar[0].get_color())
+            #print(int(pt.shape[1]/2), phi[int(pt.shape[1]/2)], y[int(pt.shape[1]/2)]+total_offset,)
             total_offset += offset
     plt.ylabel('Rate per bin')
     plt.xlabel('Phase')
-    plt.legend()
+    #plt.legend()
 
 def get_fourier_coeff(pulse):
     phi = np.linspace(0, 2 * np.pi, len(pulse))
@@ -628,6 +666,32 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=100):
         sim_A2.append(A)
 
     return np.std(sim_phi0), np.std(sim_phi0_2,), np.std(sim_A), np.std(sim_A2)
+
+def get_cross_correlation(pp, plot=False):
+
+    correlation = []
+    lag = []
+    for i in range(pp.shape[0]):
+
+        x = (pp[i, :] - np.mean(pp[i, :])) / np.std(pp[i, :])
+        y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
+        y = (y - np.mean(y)) / np.std(y)
+        corr = np.correlate(np.tile(x, 2), y) / len(x)
+        correlation.append(np.max(corr))
+        lag.append(np.argmax(corr))
+
+    if plot:
+        import matplotlib.pyplot as plt
+        plt.figure()
+        plt.subplot(1, 2, 1)
+        plt.plot(corr)
+        plt.subplot(1, 2, 2)
+        plt.plot(x)
+        plt.plot(y, linestyle='--')
+
+    lag = np.array(lag)
+    lag[lag > (pp.shape[1]/2)] -= pp.shape[1]
+    return lag, np.array(correlation)
 
 def get_target_coords_extern(input_name):
     from astroquery.simbad import Simbad
