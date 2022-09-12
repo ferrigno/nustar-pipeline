@@ -280,7 +280,7 @@ def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
 
     return np.std(simul_rms)
 
-def pulse_fraction_from_data_min_max(x,dx):
+def pulse_fraction_from_data_min_max(x: object, dx: object) -> object:
 
     i_min = np.argmin(x)
     i_max = np.argmax(x)
@@ -289,6 +289,10 @@ def pulse_fraction_from_data_min_max(x,dx):
     dpulsed_frac = 2*np.sqrt((x[i_max]/tmp1**2)**2 * dx[i_max]**2 + (x[i_min]/tmp1**2)**2 * dx[i_min]**2)
 
     return pulsed_frac, dpulsed_frac
+
+
+
+
 
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None):
     pp1 = pp.copy()
