@@ -496,7 +496,7 @@ def pulse_fraction_from_data_min_max(x,dx):
     return pulsed_frac, dpulsed_frac
 import matplotlib.cm
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
-                         sliders=False, n_levels=30, min_level=None, max_level=None):
+                         sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None):
     '''
 
     :param ee: y-scale (time or energy)
@@ -509,6 +509,9 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     ;param cmap the colormap of matplotlib, defaults to matplotlib.cm.gist_earth
     ;param sliders if True uses sliders
     ;param n_levels the number of linearly spaced contour levels
+    ;param min_level the minimum level for contours
+    ;param max_level the maximum level for contours
+    ;param source_name if not None, it is used as plot title
     :return:
     '''
 
@@ -550,6 +553,9 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     elif kind == 'NE':
         plt.yscale('log')
         plt.ylabel('$E/E_\\mathrm{Cyc}$')
+
+    if source_name is not None:
+        plt.title(source_name)
     if outfile is not None:
         plt.savefig(outfile)
 
