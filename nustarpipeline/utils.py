@@ -201,7 +201,7 @@ def read_one_matrix(kind, unit, background_difference_limit=5):
     import astropy.io.fits as pf
 
     if not (unit == 'A' or unit == 'B'):
-        raise  UserWarning('The unit must be A or B, you have %s ' % unit )
+        raise UserWarning('The unit must be A or B, you have %s ' % unit)
 
     if kind == 'E':
         fname_src = 'source%s_ENPHASE.fits' % unit
@@ -267,8 +267,8 @@ def get_ind_combine_engine(x1, x2):
     ind2 = []
     n_removed = 0
     for i in range(len(x1)):
+        not_found = True
         for j in range(max((i - n_removed), 0), len(x2)):
-            not_found = True
             if x1[i] == x2[j]:
                 ind1.append(i)
                 ind2.append(j)
