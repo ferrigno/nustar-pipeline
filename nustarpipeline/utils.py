@@ -197,6 +197,95 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32):
 
             run()
 
+def read_one_matrix(kind, unit, background_difference_limit=5):
+    import astropy.io.fits as pf
+
+    if not (unit == 'A' or unit == 'B'):
+        raise  UserWarning('The unit must be A or B, you have %s ' % unit )
+
+    if kind == 'E':
+        fname_src = 'source%s_ENPHASE.fits' % unit
+        fname_bck = 'background%s_ENPHASE.fits' % unit
+        key1 = 'E_MIN'
+        key2 = 'E_MAX'
+    elif kind == 'T':
+        key1 = 'T_START'
+        key2 = 'T_STOP'
+        fname_src = 'source%s_TPHASE.fits' % unit
+        fname_bck = 'background%s_TPHASE.fits' % unit
+    else:
+        raise UserWarning('The kind of matrix can be E or T, you gave %s' % kind)
+
+    ff = pf.open(fname_src, 'readonly')
+    t_minA = ff[1].data[key1]
+    t_maxA = ff[1].data[key2]
+    ptA = ff[1].data['MATRIX']
+    dptA = ff[1].data['ERROR']
+    ff.close()
+
+    ff = pf.open(fname_bck, 'readonly')
+    t_minAb = ff[1].data[key1]
+    #t_maxAb = ff[1].data[key2]
+    ptbA = ff[1].data['MATRIX']
+    dptbA = ff[1].data['ERROR']
+    ff.close()
+
+    if np.abs(len(t_minA) - len(t_minAb)) <  background_difference_limit:
+        indA, indAb = get_ind_combine(t_minA, t_minAb)
+        t_minA = t_minA[indA]
+        t_maxA = t_maxA[indA]
+
+        ptA = ptA[indA, :] - ptbA[indAb, :]
+        dptA = np.sqrt(dptA[indA, :] ** 2 + dptbA[indAb, :] ** 2)
+        logger.info('Subtracted the background')
+    else:
+        logger.info('We do not subtract the background because the difference in matrix dimension is %d' %
+                    np.abs(len(t_minA) - len(t_minAb)))
+
+    return t_minA, t_maxA, ptA, dptA
+
+def read_and_sum_matrixes(kind, background_difference_limit=5):
+    t_minA, t_maxA, ptA, dptA = read_one_matrix(kind, 'A', background_difference_limit=background_difference_limit)
+    t_minB, t_maxB, ptB, dptB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit)
+
+    indA, indB = get_ind_combine(t_minA, t_minB)
+    t_min = t_minA[indA]
+    t_max = t_maxA[indA]
+
+    pp = ptA[indA, :] + ptB[indB, :]
+    dpp = np.sqrt(dptA[indA, :] ** 2 + dptB[indB, :] ** 2)
+
+    return t_min, t_max, pp, dpp
+
+def get_ind_combine_engine(x1, x2):
+    ind1 = []
+    ind2 = []
+    n_removed = 0
+    for i in range(len(x1)):
+        for j in range(max((i - n_removed), 0), len(x2)):
+            not_found = True
+            if x1[i] == x2[j]:
+                ind1.append(i)
+                ind2.append(j)
+                not_found = False
+                logger.debug("Found %d %d" % (i, j))
+                break
+        if not_found:
+            logger.debug("Remove %d" % i)
+            n_removed += 1
+    return ind1, ind2
+
+
+def get_ind_combine(t_minA, t_minB):
+    if len(t_minA) == len(t_minB):
+        return np.arange(len(t_minA)), np.arange(len(t_minB))
+    elif len(t_minA) < len(t_minB):
+        return get_ind_combine_engine(t_minA, t_minB)
+    else:
+        indA, indB =get_ind_combine_engine(t_minB, t_minA)
+        return indB, indA
+
+
 tphase_cmd='''12
 list_evt.txt
 none
@@ -214,33 +303,6 @@ n
 %f
 %f
 '''
-
-
-def get_ind_combine_engine(x1, x2):
-    ind1 = []
-    ind2 = []
-    n_removed = 0
-    for i in range(len(x1)):
-        for j in range(max((i - n_removed), 0), len(x2)):
-            not_found = True
-            if x1[i] == x2[j]:
-                ind1.append(i)
-                ind2.append(j)
-                not_found = False
-                break
-            if not_found:
-                logger.debug("Remove ", i)
-                n_removed += 1
-    return ind1, ind2
-
-
-def get_ind_combine(t_minA, t_minB):
-    if len(t_minA) == len(t_minB):
-        return np.arange(len(t_minA)), np.arange(len(t_minB))
-    elif len(t_minA) < len(t_minB):
-        return get_ind_combine_engine(t_minA, t_minB)
-    else:
-        return get_ind_combine_engine(t_minB, t_minA)
 
 def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32):
     for tt in ['source', 'background']:
@@ -363,13 +425,17 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
 
 
 def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
+
+    return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
+                                n_simul=n_simul, n_harms=n_harm)
+
+def get_error_from_simul(counts, counts_err, method, n_simul=100, **kwargs):
     simul_rms = []
     for i in range(n_simul):
         fp = fake_profile(counts, counts_err)
-        simul_rms.append(pulse_fraction_from_data_rms(fp, counts_err, n_harm))
+        simul_rms.append(method(fp, counts_err, **kwargs))
 
     return np.std(simul_rms)
-
 
 def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False):
     '''
