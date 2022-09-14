@@ -531,7 +531,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False):
 
         chi2_val = np.sum(((x - y) / dx) ** 2)
         dof = max(1, n - (1 + 2 * (n_harm - 1)))
-        if chi2.cdf(chi2_val, dof) < level:
+        if chi2.sf(chi2_val, dof) > level:
             break
 
     logger.info("Used %d harmonics for pulse description" % n_harm)
