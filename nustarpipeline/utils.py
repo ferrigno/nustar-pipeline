@@ -85,6 +85,7 @@ def make_basic_fit():
     ff.write('ignore bad\n')
     ff.write('ignore *:**-3.0,70.0-**\n')
     ff.write('@mod_base.xcm\n')
+    ff.write('query yes\n')
     ff.write('setpl ene\ncpd /XW\npl ld del\n')
     ff.close()
 
