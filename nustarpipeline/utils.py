@@ -159,13 +159,16 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
             if orbitfile is None:
                 ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max))
             else:
-                ff.write(efold_orbit_cmd % (min_en, max_en,orbitfile, n_bins, nu_min, nu_max))
+                if not os.path.isfile(orbitfile):
+                    raise FileExistsError('File %s does not exist' % orbitfile)
+
+                ff.write(efold_orbit_cmd % (min_en, max_en, orbitfile, n_bins, nu_min, nu_max))
 
         run()
 
     plot_periodogram()
 
-    x = np.loadtxt('ef_pipe_res.dat')
+    x = np.loadtxt('ef_pipe_res.dat', dtype=np.double)
 
     return x[2]
 
@@ -189,15 +192,44 @@ n
 1000000000
 '''
 
-def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32):
+enphase_cmd_orbit='''17
+list_evt.txt
+none
+%s
+y
+%s
+%d
+
+%f
+0
+0
+n
+%f
+%f
+%f
+0
+0
+0
+1000000000
+'''
+
+def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None):
     for tt in ['source', 'background']:
         for unit in ['A', 'B']:
             with open('list_evt.txt', 'w') as ff:
                 ff.write('%s%s.evt' % (tt, unit))
 
-            with open('timing_cmd.txt', 'w') as ff:
-                ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit),
-                                 n_bins, freq, en_step, min_en, max_en) )
+            if orbitfile is None:
+                with open('timing_cmd.txt', 'w') as ff:
+                    ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit),
+                                     n_bins, freq, en_step, min_en, max_en) )
+            else:
+                if not os.path.isfile(orbitfile):
+                    raise FileExistsError('File %s does not exist' % orbitfile)
+
+                with open('timing_cmd_orbit.txt', 'w') as ff:
+                    ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
+                                     n_bins, freq, en_step, min_en, max_en) )
 
             run()
 
@@ -313,15 +345,40 @@ n
 %f
 '''
 
-def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32):
+tphase_cmd_orbit='''12
+list_evt.txt
+none
+%s
+y
+%s
+%d
+
+%f
+0
+0
+n
+%f
+0
+0
+%f
+%f
+'''
+
+def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=None):
     for tt in ['source', 'background']:
         for unit in ['A', 'B']:
             with open('list_evt.txt', 'w') as ff:
                 ff.write('%s%s.evt' % (tt, unit))
 
             with open('timing_cmd.txt', 'w') as ff:
-                ff.write(tphase_cmd % ('%s%s_TPHASE.fits' % (tt, unit),
-                                 n_bins, freq, t_step, min_en, max_en) )
+                if orbitfile is None:
+                    ff.write(tphase_cmd % ('%s%s_TPHASE.fits' % (tt, unit),
+                                     n_bins, freq, t_step, min_en, max_en) )
+                else:
+                    if not os.path.isfile(orbitfile):
+                        raise FileExistsError('File %s does not exist' % orbitfile)
+                    ff.write(tphase_cmd_orbit % ('%s%s_TPHASE.fits' % (tt, unit), orbitfile,
+                                           n_bins, freq, t_step, min_en, max_en))
 
             run()
 
@@ -473,10 +530,11 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False):
         y = np.real(ifft)
 
         chi2_val = np.sum(((x - y) / dx) ** 2)
-        dof = 1 + 2 * (n_harm - 1)
+        dof = max(1, n - (1 + 2 * (n_harm - 1)))
         if chi2.cdf(chi2_val, dof) < level:
             break
 
+    logger.info("Used %d harmonics for pulse description" % n_harm)
     a = np.absolute(fft) / n
     pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
 
