@@ -62,7 +62,7 @@ def get_obsids(src):
     return output
 
 def make_basic_fit():
-    ff = open('files.xcm', 'w')
+    ff = open('files-auto.xcm', 'w')
     ff.write('stati cstat\n')
     ff.write('data 1:1 FPMA_sr_rbn.pi\n')
     ff.write('data 2:2 FPMB_sr_rbn.pi\n')
@@ -74,18 +74,21 @@ def make_basic_fit():
     ff.write('freeze 2,3\nfit\n\n')
     ff.write('tha 2,3\nfit\n\n')
     ff.write('rm -f mod_base.xcm\nsave mod mod_base.xcm\n')
+    ff.write('setpl ene\ncpd basic-plot.gif/GIF\nplot ld del\n')
+    ff.write('quit\n\n')
+    ff.close()
+
+    ff = open('files-iterative.xcm', 'w')
+    ff.write('stati cstat\n')
+    ff.write('data 1:1 FPMA_sr_rbn.pi\n')
+    ff.write('data 2:2 FPMB_sr_rbn.pi\n')
+    ff.write('ignore bad\n')
+    ff.write('ignore *:**-3.0,70.0-**\n')
+    ff.write('@mod_base.xcm\n')
     ff.write('setpl ene\ncpd /XW\npl ld del\n')
     ff.close()
 
-    with open('files.xcm') as fi:
-        xspec_commands = fi.readlines()
-
-    with open('files-auto.xcm', 'w') as ff:
-        for ss in xspec_commands[:-2]:
-            ff.write(ss)
-        ff.write('cpd basic-plot.gif/GIF\nplot ld del\n')
-        ff.write('quit\n\n')
-    logger.debug(xspec_commands)
+    #logger.debug(xspec_commands)
     run('xspec - files-auto.xcm')
     from IPython.display import Image
     from IPython.display import display
