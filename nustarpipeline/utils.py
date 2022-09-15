@@ -2,6 +2,7 @@ import sys, os
 from time import gmtime, strftime
 import numpy as np
 import logging
+import random
 
 file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 stdout_handler = logging.StreamHandler(sys.stdout)
@@ -420,24 +421,7 @@ def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50, only_pulsed=False):
                 i1 = i2 - 1
 
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
-    #print('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
-
     return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
-
-
-import random
-
-
-def fake_profile(conteggi, errore):
-    random_pulse = []
-
-    for i in range(len(conteggi)):
-        # print(conteggi[i],errore[i])
-        pulse = random.gauss(conteggi[i], errore[i])
-        random_pulse.append(pulse)
-
-    return np.array(random_pulse)
-
 
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
     a0 = np.mean(counts)
@@ -502,7 +486,7 @@ def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
 def get_error_from_simul(counts, counts_err, method, n_simul=100, **kwargs):
     simul_rms = []
     for i in range(n_simul):
-        fp = fake_profile(counts, counts_err)
+        fp = random.gauss(counts, counts_err)
         simul_rms.append(method(fp, counts_err, **kwargs))
 
     return np.std(simul_rms)
@@ -522,7 +506,6 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False, verbose=True
     n = len(x)
 
     fft = np.fft.fft(x)
-
     for n_harm in range(n_harm_min, int(np.floor(n / 2))):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
@@ -713,10 +696,9 @@ def get_fourier_coeff(pulse):
 
     phi0 = np.arctan2(i_s, i_c) / 2 / np.pi
     phi0_2 = np.arctan2(i_s2, i_c2) / 2 / np.pi
-    A = np.sqrt(i_c * i_c + i_s * i_s) / len(pulse) / np.mean(pulse)
-
-    A2 = np.sqrt(i_c2 * i_c2 + i_s2 * i_s2) / len(pulse) / np.mean(pulse)
-    return phi0, phi0_2, A, A2
+    a = np.sqrt(i_c * i_c + i_s * i_s) / len(pulse) / np.mean(pulse)
+    a2 = np.sqrt(i_c2 * i_c2 + i_s2 * i_s2) / len(pulse) / np.mean(pulse)
+    return phi0, phi0_2, a, a2
 
 def get_fourier_coeff_error( counts, counts_err, n_simul=100):
 
@@ -726,7 +708,7 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=100):
     sim_A2 = []
 
     for i in range(n_simul):
-        fp = fake_profile(counts, counts_err)
+        fp = random.gauss(counts, counts_err)
         phi0, phi0_2, A, A2 = get_fourier_coeff(fp)
         sim_phi0.append(phi0)
         sim_phi0_2.append(phi0_2)
@@ -760,6 +742,17 @@ def get_cross_correlation(pp, plot=False):
     lag = np.array(lag)
     lag[lag > (pp.shape[1]/2)] -= pp.shape[1]
     return lag, np.array(correlation)
+
+def get_cross_correlation_error(pp, dpp, n_simul=100):
+
+    fake_lags = np.empty([n_simul, pp.shape[0]], dtype=float)
+    fake_corrs = np.empty([n_simul, pp.shape[0]], dtype=float)
+
+    for i in range(n_simul):
+        fake_pp = random.gauss(pp, dpp)
+        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp)
+
+    return np.std(fake_lags, 0), np.std(fake_corrs, 0)
 
 def get_target_coords_extern(input_name):
     from astroquery.simbad import Simbad
