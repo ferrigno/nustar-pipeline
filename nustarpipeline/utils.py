@@ -499,7 +499,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False, verbose=True
     :param level:
     :param n_harm_min:
     :param plot:
-    :return: pulsed fraction
+    :return: pulsed fraction and the number of used harmonics
     '''
     # import scipy.stats.chisquare as chi2
     from scipy.stats import chi2
@@ -528,7 +528,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False, verbose=True
         plt.errorbar(f, x, yerr=dx, marker='.')
         plt.plot(f, y)
 
-    return pulsed_frac
+    return pulsed_frac, n_harm
 
 def pulse_fraction_from_data_min_max(x,dx):
 
