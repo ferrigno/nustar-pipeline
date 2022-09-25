@@ -765,7 +765,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
         for kk in orbital_parameters:
             if 'T' in kk:
                 t_90 = Time(orbit[kk], format='jd')
-                ff.write('%f\n' % t_90.mjd - 0.25 * float(orbit['Orbital Period']))
+                ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
             else:
                 ff.write(orbit[kk] + '\n')
 
