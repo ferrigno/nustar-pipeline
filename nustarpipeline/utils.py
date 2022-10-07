@@ -491,9 +491,6 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, **kwargs):
 
     return np.std(simul_rms)
 
-
-#here I inserted a new parameter, which is tha maximum numner of harmonics (n_harm_max)
-
 def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=True):
     '''
     Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
@@ -513,7 +510,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         n_harm_max = n / 2
 
     fft = np.fft.fft(x)
-    for n_harm in range(n_harm_min, n_harm_max):
+    for n_harm in range(int(n_harm_min), int(n_harm_max)):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
         ifft = np.fft.ifft(fft * mask)
