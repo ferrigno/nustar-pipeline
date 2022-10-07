@@ -491,22 +491,29 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, **kwargs):
 
     return np.std(simul_rms)
 
-def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, plot=False, verbose=True):
+
+#here I inserted a new parameter, which is tha maximum numner of harmonics (n_harm_max)
+
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=True):
     '''
-    Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at beter than level
-    :param x:
-    :param dx:
-    :param level:
-    :param n_harm_min:
-    :param plot:
+    Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
+    :param x: pulse profile
+    :param dx: pulse profile uncertainty
+    :param level: confidenvce level for chi^2 test to stop number of harmonics (default 0.1)
+    :param n_harm_min: minimum number of harmonics to use (default 2)
+    :param n_harm_max: minimum number of harmonics to use (default -1 takes the size of pulse profile)
+    :param plot: plot the pulse profile
     :return: pulsed fraction
     '''
     # import scipy.stats.chisquare as chi2
     from scipy.stats import chi2
     n = len(x)
 
+    if n_harm_max < n_harm_min:
+        n_harm_max = n / 2
+
     fft = np.fft.fft(x)
-    for n_harm in range(n_harm_min, int(np.floor(n / 2))):
+    for n_harm in range(n_harm_min, n_harm_max):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
         ifft = np.fft.ifft(fft * mask)
