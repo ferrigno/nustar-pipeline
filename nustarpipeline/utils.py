@@ -717,6 +717,58 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=100):
 
     return np.std(sim_phi0), np.std(sim_phi0_2,), np.std(sim_A), np.std(sim_A2)
 
+def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
+                                   orbital_parameters = ['axsin', 'Eccentricity', 'periastron',
+                                                         'T<sub>', 'Orbital Period', 'Period Deriv.']):
+    '''
+    It writes a file to be used in timingsuite for the orbit starting from the GBM page
+    This is tested just for Cen X-3 at the moment and it is very fragile
+
+    :param url: The url of the GBM page of the source
+        (e.g. 'https://gammaray.nsstc.nasa.gov/gbm/science/pulsars/lightcurves/cenx3.html')
+    :param file_name: the name of output file default 'orbit.dat'
+    :param orbital_parameters the orbital parameters to be extracted from the table
+        default: ['axsin', 'Eccentricity', 'periastron',
+                 'T<sub>', 'Orbital Period', 'Period Deriv.']
+    :return: None
+    '''
+    import requests
+    from bs4 import BeautifulSoup
+    import re
+    from astropy.time import Time
+
+    #Parses the table with a particular argument (fragile)
+    html = requests.get(url).content
+    soup = BeautifulSoup(html)
+    orbit_table = soup.find('table', attrs={'border': 2})
+    trs = orbit_table.find_all('tr')
+
+    #removes the first row as it contains the table title
+    trs[0].extract()
+
+    #Find numbers (https://stackoverflow.com/questions/4703390/how-to-extract-a-floating-number-from-a-string)
+    numeric_const_pattern = '[-+]? (?: (?: \d* \. \d+ ) | (?: \d+ \.? ) )(?: [Ee] [+-]? \d+ ) ?'
+    rx = re.compile(numeric_const_pattern, re.VERBOSE)
+
+    #for each parmeter it extracts the value as string
+    orbit = {}
+    for tr in trs:
+        tds = tr.find_all('td')
+        if len(tds) < 2:
+            continue
+        for k in orbital_parameters:
+            if k.lower() in str(tds[0]).lower():
+                orbit.update({k: rx.findall(str(tds[1]))[0]})
+
+    # it writes the orbit file
+    with open(file_name, 'w') as ff:
+        for kk in orbital_parameters:
+            if 'T' in kk:
+                t_90 = Time(orbit[kk], format='jd')
+                ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
+            else:
+                ff.write(orbit[kk] + '\n')
+
 def get_cross_correlation(pp, plot=False):
 
     correlation = []
