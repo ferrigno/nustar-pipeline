@@ -509,7 +509,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     from scipy.stats import chi2
     n = len(x)
 
-    if n_harm_max < n_harm_min:
+    if n_harm_max < n_harm_min or n_harm_max > n/2:
         n_harm_max = n / 2
 
     fft = np.fft.fft(x)
