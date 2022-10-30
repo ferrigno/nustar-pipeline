@@ -533,6 +533,8 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         dof = max(1, n - (1 + 2 * (n_harm - 1)))
         chi2_sf = chi2.sf(chi2_val, dof)
         #print(chi2_sf, old_chi2_sf)
+        #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
+        # so we stop in any case (condition chi2_sf < old_chi2_sf)
         if chi2_sf > level or chi2_sf < old_chi2_sf:
             break
         old_chi2_sf = chi2_sf
