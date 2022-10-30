@@ -2,7 +2,7 @@ import sys, os
 from time import gmtime, strftime
 import numpy as np
 import logging
-import random
+from numpy import random
 
 file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 stdout_handler = logging.StreamHandler(sys.stdout)
@@ -483,10 +483,22 @@ def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
                                 n_simul=n_simul, n_harms=n_harm)
 
-def get_error_from_simul(counts, counts_err, method, n_simul=100, **kwargs):
+def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=False, **kwargs):
+    '''
+
+    :param counts: input data
+    :param counts_err: input data error
+    :param method: a fnction with the method to compute the quantity
+    :param n_simul: number of simulations
+    :param kwargs: additional arguments to the function to be computed
+    :return:
+    '''
     simul_rms = []
     for i in range(n_simul):
-        fp = random.gauss(counts, counts_err)
+        if use_poisson:
+            fp = random.poisson(counts)
+        else:
+            fp = random.normal(counts, counts_err)
         simul_rms.append(method(fp, counts_err, **kwargs))
 
     return np.std(simul_rms)
@@ -510,6 +522,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         n_harm_max = n / 2
 
     fft = np.fft.fft(x)
+    old_chi2_sf = -1.0
     for n_harm in range(int(n_harm_min), int(n_harm_max)):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
@@ -518,8 +531,12 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
 
         chi2_val = np.sum(((x - y) / dx) ** 2)
         dof = max(1, n - (1 + 2 * (n_harm - 1)))
-        if chi2.sf(chi2_val, dof) > level:
+        chi2_sf = chi2.sf(chi2_val, dof)
+        #print(chi2_sf, old_chi2_sf)
+        if chi2_sf > level or chi2_sf < old_chi2_sf:
             break
+        old_chi2_sf = chi2_sf
+
     if verbose:
         logger.info("Used %d harmonics for pulse description" % n_harm)
     a = np.absolute(fft) / n
@@ -529,8 +546,10 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         import matplotlib.pyplot as plt
         plt.figure()
         f = np.linspace(0, 1, n)
-        plt.errorbar(f, x, yerr=dx, marker='.')
-        plt.plot(f, y)
+        plt.errorbar(f, x, yerr=dx, marker='.', label='data')
+        plt.plot(f, y, label='%d harmonics' % n_harm)
+        plt.xlabel('Phase')
+        plt.legend()
 
     return pulsed_frac
 
