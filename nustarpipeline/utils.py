@@ -384,6 +384,20 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
             run()
 
 def rebin_matrix(e_min, e_max, pp, dpp, min_s_n = 50, only_pulsed=False):
+    '''
+
+    :param e_min: array with minimum energy of each bin
+    :param e_max: array with maximum energy of each bin
+    :param pp: 2-d array with pulse profiles
+    :param dpp: 2-d array with pulse profile uncertainties
+    :param min_s_n: minimum S/N for rebin
+    :param only_pulsed:  it subtracts the average value before rebinning
+    :return:
+    new_e_mins rebinned array with minimum energy of each bin
+    new_e_maxs rebinned array with maximum energy of each bin
+    new_pulses rebinned 2-d array with pulse profiles
+    dnew_pulses rebinned 2-d array with pulse profile uncertainties
+    '''
 
     new_pulses = []
     dnew_pulses = []
@@ -503,7 +517,7 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
 
     return np.std(simul_rms)
 
-def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=True):
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=True, label=''):
     '''
     Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
     :param x: pulse profile
@@ -512,7 +526,8 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     :param n_harm_min: minimum number of harmonics to use (default 2)
     :param n_harm_max: minimum number of harmonics to use (default -1 takes the size of pulse profile)
     :param plot: plot the pulse profile
-    :return: pulsed fraction
+    :param lavel: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
+    :return: pulsed fraction (float)
     '''
     # import scipy.stats.chisquare as chi2
     from scipy.stats import chi2
@@ -528,11 +543,13 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
         ifft = np.fft.ifft(fft * mask)
         y = np.real(ifft)
-
-        chi2_val = np.sum(((x - y) / dx) ** 2)
+        #Necessary to avoid infinite for zero uncertaity
+        ind = dx > 0
+        chi2_val = np.sum(((x[ind] - y[ind]) / dx[ind]) ** 2)
         dof = max(1, n - (1 + 2 * (n_harm - 1)))
         chi2_sf = chi2.sf(chi2_val, dof)
-        #print(chi2_sf, old_chi2_sf)
+        # print(chi2_val, dof)
+        # print(chi2_sf, old_chi2_sf)
         #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
         # so we stop in any case (condition chi2_sf < old_chi2_sf)
         if chi2_sf > level or chi2_sf < old_chi2_sf:
@@ -552,6 +569,8 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         plt.plot(f, y, label='%d harmonics' % n_harm)
         plt.xlabel('Phase')
         plt.legend()
+        if label != '':
+            plt.savefig('rms_%s.pdf' % label)
 
     return pulsed_frac
 
