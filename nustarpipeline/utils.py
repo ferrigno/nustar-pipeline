@@ -1008,7 +1008,14 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
         for kk in orbital_parameters:
             if 'T' in kk:
                 t_90 = Time(orbit[kk], format='jd')
-                ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
+                # The orbit file contains the longitude of periastron or the lower conjunction
+                if float(orbit['Eccentricity']) >= 0.:
+                    logger.debug('Special eccentricity')
+                    ff.write('%f\n' % (t_90.mjd + (float(orbit['periastron']) - 90.)/360. *\
+                                       float(orbit['Orbital Period'])))
+                else:
+                    logger.debug('Non Special eccentricity')
+                    ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
             else:
                 ff.write(orbit[kk] + '\n')
 
