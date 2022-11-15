@@ -598,7 +598,7 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
                 dnew_pulses.append(dp1/float(i2-i1))
                 new_e_mins.append(e_min[i1])
                 new_e_maxs.append(e_max[i2 - 1])
-                logger.debug("Boom %f %d %d " % (s_n, i1, i2) )
+                logger.debug("Boom %f %d %d " % (s_n, i1, i2))
                 # print("Boom", s_n, i1, i2)
                 # print(np.mean(p1)/float(i2-i1), np.mean(dp1)/float(i2-i1))
                 i1 = i2
