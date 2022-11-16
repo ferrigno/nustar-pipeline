@@ -1,6 +1,3 @@
-import sys, os
-from time import gmtime, strftime
-import numpy as np
 import logging
 from numpy import random
 import copy
@@ -676,6 +673,109 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
     # print('diff: ',differenza)
     PF_rms = np.sqrt(2 * sum(bla)) / a0
     return (PF_rms)
+
+
+#this function will fit an input energy range of the pulse profile.
+#the fitting function will be a simple polynomial + gaussian
+#the aim is to retrieve basic gaussian parameters to be compared
+#to those obtained in spectral analysis around Ecycl.
+# output files: 1. the fit result
+#               2. the fit results to be plotted in a file
+#               3. Figure in pdf
+
+
+
+def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=3, center=[[]],
+                    sigma=[[]], amplitude=[[]],
+                    plot_final=False, print_results=True):
+    from matplotlib.pyplot import cm
+    from matplotlib import gridspec
+    col = cm.viridis(np.linspace(0, 1, 6))
+
+    if stem is not None:
+        outputfile = open(stem + '_fit_pf.out', 'w')
+    else:
+        stem = ''
+        outputfile = open('fit_pf.out', 'w')
+
+    poly_mod = PolynomialModel(prefix='poly_', degree=degree_pol)
+    pars = poly_mod.guess(pf, x=en, degree=degree_pol)
+    mod = poly_mod
+
+    N = 1
+    while N <= n_gauss:
+        print(N)
+        print(center[N - 1][0])
+        gauss = GaussianModel(prefix='g' + str(N) + '_')
+        pars.update(gauss.make_params())
+        for el in range(1, N):
+            pars['g' + str(el) + '_center'].set(value=center[el - 1][0], min=center[el - 1][1], max=center[el - 1][2])
+            pars['g' + str(el) + '_sigma'].set(sigma[el - 1][0], min=sigma[el - 1][1], max=sigma[el - 1][2])
+            pars['g' + str(el) + '_amplitude'].set(amplitude[el - 1][0], min=amplitude[el - 1][1],
+                                                   max=amplitude[el - 1][2])
+        mod = mod + gauss
+        N = N + 1
+
+    initialfit = mod.eval(pars, x=en)
+
+    out = mod.fit(pf, pars, x=en)
+
+    bb = (pf - out.best_fit) / dpf
+
+    fig, axes = plt.subplots(1, 2, figsize=(8.8, 4.8))
+    axes[0].errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[0])
+    axes[0].plot(en, out.best_fit, '-', label='best fit', color=col[2])
+    axes[0].legend(loc='upper left')
+    axes[0].set_xlabel('E(keV)')
+    axes[0].set_ylabel('PF')
+
+    comps = out.eval_components(x=en)
+    print(comps)
+
+    axes[1].errorbar(en, pf, xerr=dee, yerr=dpf, fmt='.', color=col[0])
+    axes[1].plot(en, comps['g1_'], '--', label='Gaussian 1', color=col[3])
+    axes[1].plot(en, comps['g2_'], '--', label='Gaussian 2', color=col[1])
+    axes[1].plot(en, comps['poly_'], '--', label='Polynomial component', color=col[4])
+    axes[1].legend(loc='upper left')
+    axes[1].set_xlabel('E(keV)')
+    axes[1].set_ylabel('PF')
+    plt.savefig(stem + 'fit_results.pdf')
+
+    if print_results:
+        datafile = open(stem + 'model_components_fit.dat', 'w')
+        datafile.write('# fit results \n')
+        datafile.write('# E[0]       dE[1]       pf_bestfit[2]          poly[3]            gauss1...N [4]...[N+4] \n')
+        for j in range(len(pf)):
+            datafile.write(str(round(en[j], 5)).ljust(10) + str(round(den[j], 2)).ljust(10) +
+                           str(round(out.best_fit[j], 5)).ljust(15) + str(round(comps['poly_'][j], 5)).ljust(15) + '\t')
+            S = 1
+            while S <= 2:
+                datafile.write(str(round(comps['g' + str(S) + '_'][j], 8)).ljust(25) + '\t')
+                S = S + 1
+            datafile.write('\n')
+
+        datafile.close()
+
+    if plot_final:
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.2, 6.0), gridspec_kw={'height_ratios': [3, 1],
+                                                                              'hspace': 0.0}
+                                       )
+        ax1.errorbar(ee, pf, xerr=dee, yerr=dpf, fmt='.', color=col[4], label='data')
+        ax1.plot(en, out.best_fit, '-', label='best fit', color=col[0])
+        ax1.plot(en, comps['poly_'], '--', label='Polynomial', color=col[1])
+        ax1.legend(loc='upper left')
+        ax2.set_xlabel('E (keV)')
+        ax1.set_ylabel('PF')
+        ax2.set_ylabel('Residuals')
+        ax1.set_ylim(-0.1, 1)
+        ax2.errorbar(en, bb, yerr=1., fmt='.', color=col[2])
+        ax2.axhline(y=0, color='k', linestyle='--')
+        plt.savefig(stem + 'pulsed_fitted.pdf')
+
+    print(out.fit_report())
+    outputfile.write(out.fit_report())
+
+    return pars
 
 
 def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
