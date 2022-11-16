@@ -1,3 +1,0 @@
-[console_scripts]
-process_nustar = process:process
-
