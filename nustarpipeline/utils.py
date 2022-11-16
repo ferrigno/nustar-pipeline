@@ -1,6 +1,8 @@
 import logging
 from numpy import random
 import copy
+import numpy as np
+import matplotlib.pyplot as plt
 
 # file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 # stdout_handler = logging.StreamHandler(sys.stdout)
@@ -685,11 +687,39 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
 
 
 
-def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=3, center=[[]],
-                    sigma=[[]], amplitude=[[]],
-                    plot_final=False, print_results=True):
+def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
+                    sigma=[], amplitude=[],
+                    plot_final=True, print_results=True):
+    '''
+    this function will fit an input energy range of the pulse profile.
+    the fitting function will be a simple polynomial + gaussian
+    the aim is to retrieve basic gaussian parameters to be compared
+    to those obtained in spectral analysis around Ecycl.
+     output files: 1. the fit result
+                   2. the fit results to be plotted in a file
+                   3. Figure in pdf
+    :param en: input energy
+    :param den: input energy uncertainty
+    :param pf: pulsed fraction
+    :param dpf: pulsed fractio uncertainty
+    :param stem: output prefix
+    :param degree_pol: degree of the polynomial to fit
+    :param n_gauss: number of gaussian lines
+    :param center: array of centers of gaussians [[initial_value, min, max]]
+    :param sigma: array of sigmas of gaussians [[initial_value, min, max]]
+    :param amplitude: array of amplitude of gaussians [[initial_value, min, max]],
+                        use negative values for absorption-like
+    :param plot_final: if make a final plot
+    :param print_results: if results should be printed out in file
+    :return:
+    '''
     from matplotlib.pyplot import cm
-    from matplotlib import gridspec
+    from lmfit.models import PolynomialModel, GaussianModel
+
+    if len(center) != n_gauss or len(sigma) != n_gauss or len (amplitude) != n_gauss:
+        logger.error("You should provide centers, sigmas, and amplitudes for %d gaussians" % n_gauss)
+        return
+
     col = cm.viridis(np.linspace(0, 1, 6))
 
     if stem is not None:
@@ -702,44 +732,42 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=3, center
     pars = poly_mod.guess(pf, x=en, degree=degree_pol)
     mod = poly_mod
 
-    N = 1
-    while N <= n_gauss:
-        print(N)
-        print(center[N - 1][0])
+    for N in range(1, n_gauss+1):
+        logger.debug("%d" % N)
+        logger.debug("%g" % center[N - 1][0])
         gauss = GaussianModel(prefix='g' + str(N) + '_')
         pars.update(gauss.make_params())
-        for el in range(1, N):
-            pars['g' + str(el) + '_center'].set(value=center[el - 1][0], min=center[el - 1][1], max=center[el - 1][2])
-            pars['g' + str(el) + '_sigma'].set(sigma[el - 1][0], min=sigma[el - 1][1], max=sigma[el - 1][2])
-            pars['g' + str(el) + '_amplitude'].set(amplitude[el - 1][0], min=amplitude[el - 1][1],
-                                                   max=amplitude[el - 1][2])
+        pars['g' + str(N) + '_center'].set(value=center[N - 1][0], min=center[N - 1][1], max=center[N - 1][2])
+        pars['g' + str(N) + '_sigma'].set(sigma[N - 1][0], min=sigma[N - 1][1], max=sigma[N - 1][2])
+        pars['g' + str(N) + '_amplitude'].set(amplitude[N - 1][0], min=amplitude[N - 1][1],
+                                               max=amplitude[N - 1][2])
         mod = mod + gauss
-        N = N + 1
 
-    initialfit = mod.eval(pars, x=en)
+    #initialfit = mod.eval(pars, x=en)
 
     out = mod.fit(pf, pars, x=en)
 
     bb = (pf - out.best_fit) / dpf
 
-    fig, axes = plt.subplots(1, 2, figsize=(8.8, 4.8))
-    axes[0].errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[0])
-    axes[0].plot(en, out.best_fit, '-', label='best fit', color=col[2])
-    axes[0].legend(loc='upper left')
-    axes[0].set_xlabel('E(keV)')
-    axes[0].set_ylabel('PF')
-
     comps = out.eval_components(x=en)
-    print(comps)
+    logger.info(comps)
 
-    axes[1].errorbar(en, pf, xerr=dee, yerr=dpf, fmt='.', color=col[0])
-    axes[1].plot(en, comps['g1_'], '--', label='Gaussian 1', color=col[3])
-    axes[1].plot(en, comps['g2_'], '--', label='Gaussian 2', color=col[1])
-    axes[1].plot(en, comps['poly_'], '--', label='Polynomial component', color=col[4])
-    axes[1].legend(loc='upper left')
-    axes[1].set_xlabel('E(keV)')
-    axes[1].set_ylabel('PF')
-    plt.savefig(stem + 'fit_results.pdf')
+    if not plot_final:
+        fig, axes = plt.subplots(1, 2, figsize=(8.8, 4.8))
+        axes[0].errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[0])
+        axes[0].plot(en, out.best_fit, '-', label='best fit', color=col[2])
+        axes[0].legend(loc='upper left')
+        axes[0].set_xlabel('E [keV]')
+        axes[0].set_ylabel('PF')
+
+        axes[1].errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[0])
+        for N in range(1, n_gauss+1):
+            axes[1].plot(en, comps['g%d_' % N], '--', label='Gaussian %d' % N, color=col[3])
+        axes[1].plot(en, comps['poly_'], '--', label='Polynomial component', color=col[4])
+        axes[1].legend(loc='upper left')
+        axes[1].set_xlabel('E [keV]')
+        axes[1].set_ylabel('PF')
+        plt.savefig(stem + 'fit_results.pdf')
 
     if print_results:
         datafile = open(stem + 'model_components_fit.dat', 'w')
@@ -748,19 +776,17 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=3, center
         for j in range(len(pf)):
             datafile.write(str(round(en[j], 5)).ljust(10) + str(round(den[j], 2)).ljust(10) +
                            str(round(out.best_fit[j], 5)).ljust(15) + str(round(comps['poly_'][j], 5)).ljust(15) + '\t')
-            S = 1
-            while S <= 2:
+            for S in range(1, n_gauss+1):
                 datafile.write(str(round(comps['g' + str(S) + '_'][j], 8)).ljust(25) + '\t')
-                S = S + 1
             datafile.write('\n')
 
         datafile.close()
 
     if plot_final:
-        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.2, 6.0), gridspec_kw={'height_ratios': [3, 1],
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.2, 6.0), sharex=True, gridspec_kw={'height_ratios': [3, 1],
                                                                               'hspace': 0.0}
                                        )
-        ax1.errorbar(ee, pf, xerr=dee, yerr=dpf, fmt='.', color=col[4], label='data')
+        ax1.errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[4], label='data')
         ax1.plot(en, out.best_fit, '-', label='best fit', color=col[0])
         ax1.plot(en, comps['poly_'], '--', label='Polynomial', color=col[1])
         ax1.legend(loc='upper left')
@@ -768,14 +794,15 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=3, center
         ax1.set_ylabel('PF')
         ax2.set_ylabel('Residuals')
         ax1.set_ylim(-0.1, 1)
-        ax2.errorbar(en, bb, yerr=1., fmt='.', color=col[2])
+        ax2.errorbar(en, bb, xerr=den, yerr=1., fmt='.', color=col[2])
         ax2.axhline(y=0, color='k', linestyle='--')
         plt.savefig(stem + 'pulsed_fitted.pdf')
 
-    print(out.fit_report())
+    logger.info(str(out.fit_report()))
     outputfile.write(out.fit_report())
+    outputfile.close()
 
-    return pars
+    return out
 
 
 def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
