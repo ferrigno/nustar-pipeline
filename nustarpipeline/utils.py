@@ -3,6 +3,7 @@ from numpy import random
 import copy
 import numpy as np
 import matplotlib.pyplot as plt
+import os
 
 # file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 # stdout_handler = logging.StreamHandler(sys.stdout)
