@@ -282,6 +282,8 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                         ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit),
                                          n_bins, freq, nudot, en_step, min_en, max_en) )
                     else:
+                        if not os.path.isfile(en_step):
+                            raise FileExistsError('File %s does not exist' % en_step)
                         ff.write(enphase_cmd_binfile % ('%s%s_ENPHASE.fits' % (tt, unit),
                                                 n_bins, freq, nudot, en_step))
             else:
@@ -293,6 +295,8 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                         ff.write(enphase_cmd_orbit % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
                                      n_bins, freq, nudot, en_step, min_en, max_en) )
                     else:
+                        if not os.path.isfile(en_step):
+                            raise FileExistsError('File %s does not exist' % en_step)
                         ff.write(enphase_cmd_orbit_binfile % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
                                                       n_bins, freq, nudot, en_step))
 
@@ -1101,7 +1105,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     :param orbital_parameters the orbital parameters to be extracted from the table
         default: ['axsin', 'Eccentricity', 'periastron',
                  'T<sub>', 'Orbital Period', 'Period Deriv.']
-    :return: None
+    :return: file_name or None
     '''
     import requests
     from bs4 import BeautifulSoup
@@ -1131,6 +1135,9 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
             if k.lower() in str(tds[0]).lower():
                 orbit.update({k: rx.findall(str(tds[1]))[0]})
 
+    if orbital_parameters[0] not in orbit:
+        logger.warning('Not able to retrieve the orbital parameters as %s could not be read' % orbital_parameters[0])
+        return None
     # it writes the orbit file
     with open(file_name, 'w') as ff:
         for kk in orbital_parameters:
@@ -1146,6 +1153,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
                     ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
             else:
                 ff.write(orbit[kk] + '\n')
+    return file_name
 
 def get_cross_correlation(pp, plot=False):
 
