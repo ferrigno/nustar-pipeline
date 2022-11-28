@@ -53,7 +53,7 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 	import numpy as np
 	from stingray.gti import create_gti_from_condition
 	from astropy.io import fits as pf
-	import utils
+	from . import utils
 
 	if lognormal:
 		rate = np.log10(in_rate)
@@ -68,20 +68,20 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
                                        quantile=quantile, 
                                        make_plot=make_plot, 
                                        far=far)
-	if lognormal:
-		limit_down = 10**limit_down
-		limit_up   = 10**limit_up
     
 	new_gti = create_gti_from_condition(time, (rate > limit_down) & (rate < limit_up) )
 
-	start=new_gti[:,0]
-	stop=new_gti[:,1]
-	c1 = pf.Column(name='START', format='D', unit='s', array=start)
-	c2 = pf.Column(name='STOP', format='D', unit='s', array=stop)
-	coldefs = pf.ColDefs([c1, c2])
-	tbhdu = pf.BinTableHDU.from_columns(coldefs)
-	tbhdu.header['EXTNAME']='GTI'
-	tbhdu.writeto(gti_name, overwrite=True)
+	if len(new_gti.shape)>1:
+		start=new_gti[:,0]
+		stop=new_gti[:,1]
+		c1 = pf.Column(name='START', format='D', unit='s', array=start)
+		c2 = pf.Column(name='STOP', format='D', unit='s', array=stop)
+		coldefs = pf.ColDefs([c1, c2])
+		tbhdu = pf.BinTableHDU.from_columns(coldefs)
+		tbhdu.header['EXTNAME']='GTI'
+		tbhdu.writeto(gti_name, overwrite=True)
+	else:
+		logger.warning('No GTI file written, as no GTIs are present')
     
 	return new_gti.shape[0]
 
