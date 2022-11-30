@@ -92,10 +92,11 @@ def make_basic_fit():
     ff.close()
 
     #logger.debug(xspec_commands)
-    run('xspec - files-auto.xcm')
+    status = run('xspec - files-auto.xcm')
     from IPython.display import Image
     from IPython.display import display
     _ = display(Image(filename='basic-plot.gif_2', format="gif"))
+    return status
 
 def plot_periodogram():
     with open('ef_pipe_periodogram_f.qdp') as ff:
