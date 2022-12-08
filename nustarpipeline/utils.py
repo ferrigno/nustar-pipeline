@@ -701,7 +701,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
 
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
-                    plot_final=True, print_results=True):
+                    plot_final=True, print_results=True, ylim=[0,1], xlim=[3,70]):
     '''
     this function will fit an input energy range of the pulse profile.
     the fitting function will be a simple polynomial + gaussian
@@ -771,6 +771,9 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         axes[0].legend(loc='upper left')
         axes[0].set_xlabel('E [keV]')
         axes[0].set_ylabel('PF')
+        axes[0].set_ylim(ylim)
+        axes[0].set_xlim(xlim)
+        
 
         axes[1].errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[0])
         for N in range(1, n_gauss+1):
@@ -779,6 +782,9 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         axes[1].legend(loc='upper left')
         axes[1].set_xlabel('E [keV]')
         axes[1].set_ylabel('PF')
+        axes[1].set_ylim(ylim)
+        axes[1].set_xlim(xlim)
+        
         plt.savefig(stem + 'fit_results.pdf')
 
     if print_results:
@@ -805,6 +811,9 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         ax1.set_xscale('log')
         ax2.set_xlabel('E (keV)')
         ax1.set_ylabel('PF')
+        ax1.set_ylim(ylim)
+        ax1.set_xlim(xlim)
+        
         ax2.set_ylabel('Residuals')
         ax1.set_ylim(-0.1, 1)
         ax2.errorbar(en, bb, xerr=den, yerr=1., fmt='.', color=col[2])
