@@ -703,7 +703,14 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
 #               2. the fit results to be plotted in a file
 #               3. Figure in pdf
 
-def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None):
+def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, forse_recompute=False):
+
+    if output_file is not None:
+        filename = output_file
+        if os.path.isfile(filename) and (force_recompute is False):
+            ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac = np.loadtxt(filename, unpack=True, skiprows=1)
+            return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
+
     ee_pulsed=(e_max+e_min)/2.
     dee_pulsed=(e_max-e_min)/2.
     pulsed_frac=np.zeros(len(e_min))
@@ -736,6 +743,148 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
                             pulsed_frac[i], dpulsed_frac[i]))
     return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
 
+def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, 
+                              stem='', poly_deg=3, title='', save_plot=True, e_threshold=0.3):
+    from scipy import interpolate
+    smoothing = interpolate.UnivariateSpline(ee_pulsed, pulsed_frac, w=1./dpulsed_frac, k=3)
+    fake_en = np.linspace(ee_pulsed[0], ee_pulsed[-1], 1000)
+    smoothed_pulsed_frac_deriv=smoothing.derivative(1)(fake_en)
+    smoothed_pulsed_frac_deriv_2=smoothing.derivative(2)(fake_en)
+
+    def get_zeros(energy,deriv,deriv_2,selection):
+        positive = deriv[selection] > 0
+        ind_extreme = np.where(np.bitwise_xor(positive[1:], positive[:-1]))
+        #print(energy[selection][ind_extreme])
+        ind_zeros = deriv_2[selection][ind_extreme] > 0
+        #print(deriv_2[selection][ind_extreme])
+        #print(ind_zeros)
+        return energy[selection][ind_extreme][ind_zeros]
+
+    def get_minimum(energy, deriv, selection):
+        ind_min = np.argmin(deriv[selection])
+        return energy[selection][ind_min]
+
+    if debug_plots:
+        fig,axes = plt.subplots(1,2,sharex=True)
+        axes[0].errorbar(ee_pulsed,pulsed_frac, xerr=dee_pulsed, yerr=dpulsed_frac, linestyle='')
+        axes[0].set_xlabel('Energy [keV]')
+        axes[0].set_ylabel('Pulsed Fraction')
+        axes[0].plot(fake_en, smoothing(fake_en))
+
+        pulsed_frac_deriv=np.gradient(pulsed_frac, ee_pulsed)
+        axes[1].plot(ee_pulsed, (pulsed_frac_deriv))
+        axes[1].plot(fake_en, smoothed_pulsed_frac_deriv)
+        axes[1].set_xlabel('Energy [keV]')
+        axes[1].set_ylabel('Pulsed Fraction Derivative')
+
+    ind_range1 = (fake_en >= e1) & (fake_en <=e2)
+
+    e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, ind_range1)
+    if len(e_turn) == 0:
+        logger.info('Using the minimum derivative instead of zero in dividing regimes')
+        e_turn = get_minimum(fake_en, smoothed_pulsed_frac_deriv, ind_range1)
+    else:
+        logger.info('Getting a zero of derivative to divide regimes')
+        e_turn = e_turn[0]
+
+    logger.info("We separate PF fit at %f keV" % e_turn)
+
+    ind_low = ee_pulsed <= e_turn
+    ind_high = ee_pulsed > e_turn
+    logger.info('We use %d points in the low-energy' % np.sum(ind_low))
+
+    pulsed_fit_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low], 
+                                        pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=1, 
+                                       center=[[6.5, 5.5, 7.5]],
+                                        sigma=[[0.2,0,1.0]],
+                                        amplitude=[[0,-1,1]],
+                                       degree_pol=poly_deg, plot_final=True, stem=stem+'low')
+
+    e_cyc = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, fake_en>e_turn)
+    
+    if len(e_cyc)>1:
+        logger.info("Checking for too close Gaussians in %d elements" % len(e_cyc))
+        diff_e_cyc= ( 1- e_cyc[0:-1]/e_cyc[1:] )
+        ind_stay = diff_e_cyc > e_threshold
+#         print(e_cyc)
+#         print(diff_e_cyc)
+#         print(ind_stay)
+        e_cyc = [e_cyc[0]] + [ee for ee in e_cyc[1:][ind_stay]]
+        logger.info("Kept %d gaussians" % len(e_cyc))
+    
+    n_gauss = len(e_cyc)
+    if n_gauss >0:
+        center = [ [ee, (1-e_threshold)*ee, (1+e_threshold)*ee] for ee in e_cyc]
+        sigma=[[1+0*ee,0,3] for ee in e_cyc]
+        amplitude=[[0*ee,-2,2] for ee in e_cyc ]
+    else:
+        center = []
+        sigma = []
+        amplitude = []
+        
+    #print(center,sigma,amplitude)
+    logger.info('We use %d points in the high-energy' % np.sum(ind_high))
+    high_poly_deg = poly_deg
+    
+    if np.sum(ind_high) <= high_poly_deg + n_gauss * 3:
+        logger.info("Reducing polynomial order")
+        while (np.sum(ind_high) <= high_poly_deg + n_gauss * 3) and high_poly_deg >=0:
+            
+            high_poly_deg -= 1
+        
+        if (np.sum(ind_high) <= high_poly_deg + n_gauss * 3):
+            n_gauss = 0
+            center = []
+            sigma = []
+            amplitude = []
+            high_poly_deg=1
+    
+    logger.info('We fit an order %d polynomial in the high-energy section' % high_poly_deg)
+    logger.info('We fit %d gaussians in the high-energy section' % n_gauss)
+    
+    pulsed_fit_high = fit_pulsed_frac(ee_pulsed[ind_high],dee_pulsed[ind_high], 
+                                        pulsed_frac[ind_high], dpulsed_frac[ind_high], n_gauss=n_gauss, 
+                                       center=center,
+                                        sigma=sigma,
+                                        amplitude=amplitude,
+                                       degree_pol=high_poly_deg, plot_final=True, stem=stem+'high')
+
+    
+    from matplotlib.pyplot import cm
+    comps_low = pulsed_fit_low.eval_components(x=ee_pulsed[ind_low])
+    comps_high = pulsed_fit_high.eval_components(x=ee_pulsed[ind_high])
+    bb_low = (pulsed_frac[ind_low] - pulsed_fit_low.best_fit) / dpulsed_frac[ind_low]
+    bb_high = (pulsed_frac[ind_high] - pulsed_fit_high.best_fit) / dpulsed_frac[ind_high]
+
+    col = cm.viridis(np.linspace(0, 1, 6))
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6.2, 6.0), sharex=True, gridspec_kw={'height_ratios': [3, 1],
+                                                                        'hspace': 0.0}
+                                )
+    ax1.errorbar(ee_pulsed,pulsed_frac, xerr=dee_pulsed, yerr=dpulsed_frac, linestyle=''
+                , fmt='.', color=col[4], label='data')
+    ax1.plot(ee_pulsed[ind_low], pulsed_fit_low.best_fit, '-', label='best fit (low)', color=col[0])
+    ax1.plot(ee_pulsed[ind_low], comps_low['poly_'], '--', label='Polynomial (low)', color=col[1])
+    ax1.plot(ee_pulsed[ind_high], pulsed_fit_high.best_fit, '-', label='best fit (high)', color=col[2])
+    ax1.plot(ee_pulsed[ind_high], comps_high['poly_'], '--', label='Polynomial (high)', color=col[3])
+
+    ax1.legend(loc='upper left')
+    ax1.set_xscale('log')
+    ax2.set_xlabel('E (keV)')
+    ax1.set_ylabel('PF')
+    # ax1.set_ylim(ylim)
+    # ax1.set_xlim(xlim)
+    ax1.set_title(title)
+
+    ax2.set_ylabel('Residuals')
+    ax1.set_ylim(-0.1, 1)
+    ax2.errorbar(ee_pulsed, np.concatenate([bb_low,bb_high]), xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
+    ax2.axhline(y=0, color='k', linestyle='--')
+    if save_plot:
+        plt.savefig(stem + 'global_pulsed_fitted.pdf')
+
+    return pulsed_fit_low, pulsed_fit_high
+
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
                     plot_final=True, print_results=True, ylim=[0,1], xlim=[3,70]):
@@ -766,7 +915,8 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     from lmfit.models import PolynomialModel, GaussianModel
 
     if len(center) != n_gauss or len(sigma) != n_gauss or len (amplitude) != n_gauss:
-        logger.error("You should provide centers, sigmas, and amplitudes for %d gaussians" % n_gauss)
+        logger.error("You provided %d centers, %d sigmas, and %d amplitudes for %d gaussians" % (len(center), 
+                            len(sigma), len(amplitude), n_gauss))
         return
 
     col = cm.viridis(np.linspace(0, 1, 6))
