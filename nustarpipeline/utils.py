@@ -697,7 +697,38 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
 #               2. the fit results to be plotted in a file
 #               3. Figure in pdf
 
+def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None):
+    ee_pulsed=(e_max+e_min)/2.
+    dee_pulsed=(e_max-e_min)/2.
+    pulsed_frac=np.zeros(len(e_min))
+    dpulsed_frac=np.zeros(len(e_min))
 
+    old_n_harm = pp.shape[1]
+
+    for i in range(0, len(e_min)):
+        x = pp[i,:]
+        dx = dpp[i,:]
+        if method_calc_rms=='minmax':
+        #Min/MAX 
+            pulsed_frac[i], dpulsed_frac[i] = pulse_fraction_from_data_min_max(x,dx)
+        elif method_calc_rms=='fixednharm':
+        #RMS with fixed n_harm
+            pulsed_frac[i] = pulse_fraction_from_data_rms(x,dx, n_harm=3)
+            dpulsed_frac[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms, n_harm=3)
+        else:
+        #RMS with adaptive n_harm
+            print(e_min[i], e_max[i])
+            pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=8, plot=False)
+            dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=0.1, n_harm_min=2, 
+                                                         n_harm_max=8, verbose=False,  n_simul=300)
+        
+    if output_file is not None:
+        with open(output_file, 'w') as ff:
+            ff.write("Energy Energy_error Pullsed_fraction Pulsed_fraction_Error\n")
+            for i in range(0, len(e_min)):
+                ff.write("%.2f %.2f %.4f %.4f\n" % (ee_pulsed[i], dee_pulsed[i], 
+                            pulsed_frac[i], dpulsed_frac[i]))
+    return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
 
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
