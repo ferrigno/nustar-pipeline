@@ -4,6 +4,7 @@ import copy
 import numpy as np
 import matplotlib.pyplot as plt
 import os
+import shutil
 
 # file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 # stdout_handler = logging.StreamHandler(sys.stdout)
@@ -259,6 +260,7 @@ y
 
 
 def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None, nudot=0):
+    
     '''
     Wrapper on timingsuite to produce Energy - Phase matrixes for source and background for both FPM units.
     :param freq: spin frequency
@@ -298,10 +300,13 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                     else:
                         if not os.path.isfile(en_step):
                             raise FileExistsError('File %s does not exist' % en_step)
-                        ff.write(enphase_cmd_orbit_binfile % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
-                                                      n_bins, freq, nudot, en_step))
-
+                        ff.write(enphase_cmd_orbit_binfile % ('%s%s_ENPHASE.fits' % (tt, unit), 
+                        orbitfile, n_bins, freq, nudot, en_step))
+            
             run()
+            shutil.copy('%s%s_ENPHASE.fits' % (tt, unit), '%s%s_ENPHASE_%03d.fits' % (tt, unit, n_bins))
+
+            
 
 def pad_matrices_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max, pp2, dpp2, tolerance=1e-2):
     '''
@@ -564,6 +569,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
                                            n_bins, freq, nudot, t_step, min_en, max_en))
 
             run()
+            shutil.copy('%s%s_TPHASE.fits' % (tt, unit), '%s%s_TPHASE_%03d.fits' % (tt, unit, n_bins))
 
 def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=False):
     '''
