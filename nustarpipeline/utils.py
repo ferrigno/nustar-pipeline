@@ -828,7 +828,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     
     if np.sum(ind_high) <= high_poly_deg + n_gauss * 3:
         logger.info("Reducing polynomial order")
-        while (np.sum(ind_high) <= high_poly_deg + n_gauss * 3) and high_poly_deg >=0:
+        while (np.sum(ind_high) <= high_poly_deg + n_gauss * 3) and high_poly_deg >0:
             
             high_poly_deg -= 1
         
