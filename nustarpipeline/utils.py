@@ -176,6 +176,53 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
 
     return x[2]
 
+def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None, nyquist_factor=1, min_frequency=1e-4):
+    """It uses the Lomb-Scargle periodogram to find a range of spin frequencies to explore
+        to find a reliable periodicity
+
+    Args:
+        filename (_type_): name of the light curve in fits format to load
+        freq_search_interval (float, optional): it will provide a search interval from (1-/+freq_search_interval) of the peak. Defaults to 0.2.
+        plot_filename (str, optional): the name of output plot file. Defaults to None to avoid plotting.
+        nyquist_factor (int, optional): Lomb Scargle nymquist factor, see https://docs.astropy.org/en/stable/timeseries/lombscargle.html. Defaults to 1.
+        min_frequency (float, optional): it will search peaks only above this frequency (to avoid red-noise). Defaults to 1e-4
+    Returns:
+        nu_start, nu_stop: minimum and maximum frequencies to search
+    """    
+
+    import hratio
+    lc_unbinned = hratio.light_curve()
+    lc_unbinned.read_from_fits(filename=filename)
+    from astropy.timeseries import LombScargle
+    max_freq = 0.5/lc_unbinned._timedel_
+    min_freq = max(1e-4,1./(lc_unbinned._tstop_ - lc_unbinned._tstart_ ))
+    #frequencies = np.arange(min_freq, max_freq, min_freq)
+    #power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).power(frequencies)
+    frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
+    
+    mask = frequencies > min_frequency
+    max_freq = frequencies[mask][np.argmax(power[mask])]
+    nu_start = max_freq * (1.-freq_search_interval)
+    nu_stop = max_freq * (1.+freq_search_interval)
+    logger.info("We suggest to explore from %f to %f Hz" %(nu_start, nu_stop))
+    
+    if plot_filename is not None:
+        plt.figure()
+        plt.loglog(frequencies, power) 
+        plt.xlabel('Frequency [Hz]')
+        plt.ylabel('Power (Lomb-Scargle)')
+        plt.axvspan(nu_start, nu_stop, alpha=0.5, color='cyan')
+        plt.savefig(plot_filename)
+
+    return nu_start, nu_stop
+    
+
+    
+    
+
+
+
+
 enphase_cmd='''17
 list_evt.txt
 none
@@ -703,7 +750,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
 #               2. the fit results to be plotted in a file
 #               3. Figure in pdf
 
-def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, forse_recompute=False):
+def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, force_recompute=False):
 
     if output_file is not None:
         filename = output_file
@@ -744,7 +791,8 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
     return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
 
 def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, 
-                              stem='', poly_deg=3, title='', save_plot=True, e_threshold=0.3):
+                              stem='', poly_deg=3, title='', save_plot=True, e_threshold=0.3, 
+                              division_derivative_order=2):
     from scipy import interpolate
     smoothing = interpolate.UnivariateSpline(ee_pulsed, pulsed_frac, w=1./dpulsed_frac, k=3)
     fake_en = np.linspace(ee_pulsed[0], ee_pulsed[-1], 1000)
@@ -779,7 +827,11 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
     ind_range1 = (fake_en >= e1) & (fake_en <=e2)
 
-    e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, ind_range1)
+    if division_derivative_order == 2:
+        e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv_2, None, ind_range1)
+    else:
+        e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, ind_range1)
+    
     if len(e_turn) == 0:
         logger.info('Using the minimum derivative instead of zero in dividing regimes')
         e_turn = get_minimum(fake_en, smoothed_pulsed_frac_deriv, ind_range1)
@@ -788,6 +840,10 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         e_turn = e_turn[0]
 
     logger.info("We separate PF fit at %f keV" % e_turn)
+
+    if debug_plots:
+        axes[0].axvline(e_turn, 0, 1, color='cyan')
+        axes[1].axvline(e_turn, 0, 1, color='cyan')
 
     ind_low = ee_pulsed <= e_turn
     ind_high = ee_pulsed > e_turn
@@ -1389,6 +1445,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
         logger.warning('Not able to retrieve the orbital parameters as %s could not be read' % orbital_parameters[0])
         return None
     # it writes the orbit file
+    logger.info('Writing the following orbit parameters')
     with open(file_name, 'w') as ff:
         for kk in orbital_parameters:
             if 'T' in kk:
@@ -1403,6 +1460,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
                     ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
             else:
                 ff.write(orbit[kk] + '\n')
+            logger.info('%s %s' % (kk , orbit[kk]))
     return file_name
 
 def get_cross_correlation(pp, plot=False):
