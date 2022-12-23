@@ -1297,7 +1297,7 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=100, use_poisson=False)
     return np.std(sim_phi0), np.std(sim_phi0_2,), np.std(sim_A), np.std(sim_A2)
 
 def rate_filter(time, rate, drate, level_down=0, level_up = 1e10, quantile=0.8, make_plot=True, 
-                far=1e-4, rate_label='rate'):
+                far=1e-4, rate_label='rate', histo_bins=300):
     '''
 rate_filter(self, typical_level=0.5, quantile=0.7,  make_plot=True, far=1e-3,
                     tmin=0,tmax=1e12):
@@ -1316,7 +1316,7 @@ The filter is controlled in the following way:
         axes[0].set_ylabel(rate_label)
         #axes[0].set_title(self.target + ' ' + self.obs_id)
         axes[0].set_xlabel('Time [s]')
-        n_hist, edges, patches = axes[1].hist(rate, bins=300, density=True, facecolor='green',
+        n_hist, edges, patches = axes[1].hist(rate, bins=histo_bins, density=True, facecolor='green',
                                               alpha=0.75)
         axes[1].set_xlabel(rate_label)
 
