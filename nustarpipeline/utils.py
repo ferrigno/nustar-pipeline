@@ -803,10 +803,12 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         positive = deriv[selection] > 0
         ind_extreme = np.where(np.bitwise_xor(positive[1:], positive[:-1]))
         #print(energy[selection][ind_extreme])
-        ind_zeros = deriv_2[selection][ind_extreme] > 0
-        #print(deriv_2[selection][ind_extreme])
-        #print(ind_zeros)
-        return energy[selection][ind_extreme][ind_zeros]
+        if deriv_2 is not None:
+            ind_zeros = deriv_2[selection][ind_extreme] > 0
+            return energy[selection][ind_extreme][ind_zeros]
+        else:
+            ind_zeros = ind_extreme
+            return energy[selection][ind_zeros]
 
     def get_minimum(energy, deriv, selection):
         ind_min = np.argmin(deriv[selection])
