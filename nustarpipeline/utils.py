@@ -1072,6 +1072,100 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     return out
 
 
+def explore_fit_mcmc(model_fitted, pars, hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
+                     stem='posterior'):
+    '''
+    this function explore the posterior parameter space obtained with a previous fit
+    using mcmc
+    outputs: - corner plot
+             - Maximum Likelihood Estimation
+             - Error @ 1,2,3 sigma
+
+
+    Parameters
+    ----------
+    model_fitted :  lmfit.model.ModelResult
+        output of the fit procedure obtained with
+        the function 'fit_pulsed_frac'
+    pars :  lmfit.parameter.Parameters
+        parameters of the fit
+    hm_steps : INTEGER
+        how many steps: number of steps for the MCMC, default = 7000
+    hm_walkers : INTEGER
+        how many walkers: number of walkers for MCMC, default = 2000
+    hm_jump : INTEGER
+        how many first step not to consider, default = 500
+    plot_corner : BOOLEAN
+        if the corner_plot has to be plotted
+
+    Returns
+    -------
+    explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
+    emcee_plot: corner plot of the posterior distribution
+
+
+    '''
+    if hm_steps <= hm_jump :
+        logger.error(" You almost did it!. However, the number of steps must be higher than the jumped ones:"
+                     "hm_steps >>> hm_jump")
+
+    explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
+                                is_weighted=True, burn=hm_jump)
+    if plot_corner:
+        emcee_plot = corner.corner(explore.flatchain, labels=explore.var_names, show_titles=True,
+                                   plot_datapoints=True)
+
+    highest_prob = np.argmax(explore.lnprob)
+    hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
+    mle_soln = explore.chain[hp_loc]
+
+    pars2 = {}
+    for el in pars.keys():
+        if (pars[str(el)]).expr is None:
+            pars2[str(el)] = pars[str(el)]
+
+    for i, par in enumerate(pars2):
+        pars2[par].value = mle_soln[i]
+
+    fmt = '{:5s} {:11.5f} {:11.5f} {:11.5f}'.format
+
+    logger.info('\nMaximum Likelihood Estimation from emcee ')
+    logger.info('-------------------------------------------------')
+    logger.info('Parameter MLE Value Median Value Uncertainty')
+
+    for name, param in pars2.items():
+        logger.info(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr))
+
+    logger.info('\Error estimates from emcee:')
+    logger.info('------------------------------------------------------')
+    logger.info('Parameter -3sigma -2sigma -1sigma median +1sigma +2sigma +3sigma')
+
+    if print_file:
+        o_f_emcee = open(stem + '.out', 'w')
+        o_f_emcee.write('# Maximum Likelihood Estimation from emcee \n#Parameter MLE Value Median Value Uncertainty \n')
+        for name, param in pars2.items():
+            o_f_emcee.write(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr) + '\n')
+        o_f_emcee.write(
+            '#\Error estimates from emcee: \n#Parameter -3sigma -2sigma -1sigma median +1sigma +2sigma +3sigma \n')
+
+    for name in pars2.keys():
+        quantiles = np.percentile(explore.flatchain[name], [0.135, 2.275, 15.865, 50, 84.135, 97.725, 99.865])
+        median = quantiles[3]
+        err_m3 = quantiles[0] - median
+        err_m2 = quantiles[1] - median
+        err_m1 = quantiles[2] - median
+        err_p1 = quantiles[4] - median
+        err_p2 = quantiles[5] - median
+        err_p3 = quantiles[6] - median
+        fmt = '{:5s} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f}'.format
+        logger.info(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3))
+        o_f_emcee.write(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3) + '\n')
+
+    o_f_emcee.close()
+
+    return explore, emcee_plot
+
+
 def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
 
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
