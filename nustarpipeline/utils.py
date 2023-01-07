@@ -176,7 +176,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
 
     return x[2]
 
-def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None, nyquist_factor=1, min_frequency=1e-4):
+def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None, nyquist_factor=1, min_frequency=1e-4, max_frequency=10.):
     """It uses the Lomb-Scargle periodogram to find a range of spin frequencies to explore
         to find a reliable periodicity
 
@@ -200,7 +200,7 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
     #power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).power(frequencies)
     frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
     
-    mask = frequencies > min_frequency
+    mask = (frequencies >= min_frequency) & (frequencies <= max_frequency)
     max_freq = frequencies[mask][np.argmax(power[mask])]
     nu_start = max_freq * (1.-freq_search_interval)
     nu_stop = max_freq * (1.+freq_search_interval)
