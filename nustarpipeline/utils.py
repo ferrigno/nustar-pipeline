@@ -1058,7 +1058,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     ax2.set_xlabel('E (keV)')
     ax1.set_ylabel('PF')
     ax1.set_ylim(y_lim)
-    ax1.set_xlim(x_lim)
+    #ax1.set_xlim(x_lim)
     ax1.set_title(title)
 
     ax2.set_ylabel('Residuals')
