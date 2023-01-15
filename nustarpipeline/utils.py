@@ -1062,9 +1062,9 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     ax1.set_title(title)
 
     ax2.set_ylabel('Residuals')
-    ax1.set_ylim(-0.1, 1)
+    #ax1.set_ylim(-0.1, 1)
     if make_double_fit:
-        ax2.errorbar(ee_pulsed, np.concatenate([bb_low,bb_high]), xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
+        ax2.errorbar(ee_pulsed, np.concatenate([bb_low, bb_high]), xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
     else:
         ax2.errorbar(ee_pulsed, bb_low, xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
     ax2.axhline(y=0, color='k', linestyle='--')
@@ -1190,7 +1190,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         ax1.set_xlim(x_lim)
         
         ax2.set_ylabel('Residuals')
-        ax1.set_ylim(-0.1, 1)
+        #ax1.set_ylim(-0.1, 1)
         ax2.errorbar(en, bb, xerr=den, yerr=1., fmt='.', color=col[2])
         ax2.axhline(y=0, color='k', linestyle='--')
         plt.savefig(stem + 'pulsed_fitted.pdf')
