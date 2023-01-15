@@ -910,7 +910,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
 
     center=[[6.5, 5.5, 7.5]]
-    sigma=[[0.2,0,1.0]]
+    sigma=[[0.2,0,2.0]]
     amplitude=[[0,-1,1]]
     if make_double_fit:
         if division_derivative_order == 2:
