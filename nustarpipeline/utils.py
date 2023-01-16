@@ -825,7 +825,8 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                               division_derivative_order=2, max_n_high_lines = 2, forced_gaussian_centroids = [],
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
-                              y_lim=[0,1]):
+                              y_lim=[0,1], 
+                              noFe=False):
     """This function implements the logics to perform a fit of the pulsed fraction.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
@@ -859,7 +860,8 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                                     is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
         forced_gaussian_sigmas (list, optional): you can force the initial sigmas with this parameter, if the length of the list 
                                                  is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
-        y_lim : limits for the plotting. DEfaults to [0,1]
+        y_lim : limits for the plotting. Defaults to [0,1]
+        noFe : exclude the 6.4 keV Gaussian feature, defaults to False
     Returns:
         two fitting objects for the two ranges (the output of utils.fit_pulsed_frac). if only one is used, the second is None.
      """    
@@ -908,10 +910,17 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     if np.sum(ind_range1) <= 0:
         make_double_fit = False
 
+    if noFe:
+        center=[]
+        sigma =[]
+        amplitude=[]
+        n_gauss=0 
+    else:
+        center=[[6.5, 5.5, 7.5]]
+        sigma=[[0.2,0,2.0]]
+        amplitude=[[0,-1,1]]
+        n_gauss=1
 
-    center=[[6.5, 5.5, 7.5]]
-    sigma=[[0.2,0,2.0]]
-    amplitude=[[0,-1,1]]
     if make_double_fit:
         if division_derivative_order == 2:
             e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv_2, None, ind_range1)
@@ -934,13 +943,12 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         ind_low = ee_pulsed <= e_turn
         ind_high = ee_pulsed > e_turn
         logger.info('We use %d points in the low-energy' % np.sum(ind_low))
-        n_gauss = 1
+        
     else:
         #all values
         ind_low = ee_pulsed > 0
         #no value
         ind_high = ee_pulsed > 0
-        n_gauss = 1
 
         if len(forced_gaussian_centroids) > 0:
             center += [ [ee, (1-e_threshold)*ee, (1+e_threshold)*ee] for ee in forced_gaussian_centroids]
