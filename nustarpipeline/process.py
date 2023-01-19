@@ -76,6 +76,8 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 
 	if plot_file_name is None:
 		make_plot=False
+	else:
+		make_plot=True
 
 	if lognormal:
 		rate = np.log10(in_rate)
