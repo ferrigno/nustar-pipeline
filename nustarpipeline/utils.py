@@ -154,6 +154,26 @@ y
 
 def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A',orbitfile=None,
                         actual_search=True):
+    """It finds the spin frequency using epoch folding
+
+    Args:
+        nu_min (float): the minimum search frequency
+        nu_max (float): the maximum search frequency
+        min_en (float, optional): the minimum energy of events to be used. Defaults to 3 keV.
+        max_en (float, optional):  the maximum energy of events to be used.. Defaults to 20 keV.
+        n_bins (int, optional): number of pulse bins to use. Defaults to 32.
+        unit (str, optional): the NuSTAR unit to use. Defaults to 'A'.
+        orbitfile (str, optional): The orbit file for correction. Defaults to None.
+        actual_search (bool, optional): If true it will run the epoch folding, 
+                                        if false it will read the output of aprevious search stored in the file ef_pipe_res.dat. 
+                                        Defaults to True.
+
+    Raises:
+        FileExistsError: FileExistsError in case the orbit file is given but not found
+
+    Returns:
+        float: the most probable spin frequency 
+    """                        
 
     if actual_search:
         with open('list_evt.txt', 'w') as ff:
@@ -1353,7 +1373,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     return explore, emcee_plot
 
 
-def get_error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
+def     error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
 
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
                                 n_simul=n_simul, n_harms=n_harm)
@@ -1772,6 +1792,9 @@ def get_cross_correlation(pp, plot=False):
         y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
         y = (y - np.mean(y)) / np.std(y)
         corr = np.correlate(np.tile(x, 2), y) / len(x)
+
+        #TODO Find a better way to get lag and correlation, e.g. with a Gaussian fit
+
         correlation.append(np.max(corr))
         lag.append(np.argmax(corr))
 
