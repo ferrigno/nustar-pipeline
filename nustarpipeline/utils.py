@@ -1839,11 +1839,14 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
             plt.plot(x, label='Pulse')
             plt.plot(y, linestyle='--', label='Average')
 
-    lag = np.array(lag)
-    lag[lag > (pp.shape[1]/2)] -= pp.shape[1]
+    lag = np.array(lag) / n_pulse
+    lag[lag > 0.5] -= 1.
     return lag, np.array(correlation)
 
-def get_cross_correlation_error(pp, dpp, n_simul=100, use_poisson=False, n_to_fit=3):
+def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100, 
+                            use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title=''):
+
+    lags, correlations = get_cross_correlation(pp, n_to_fit=n_to_fit, plot=debug_plot)
 
     fake_lags = np.empty([n_simul, pp.shape[0]], dtype=float)
     fake_corrs = np.empty([n_simul, pp.shape[0]], dtype=float)
@@ -1855,8 +1858,24 @@ def get_cross_correlation_error(pp, dpp, n_simul=100, use_poisson=False, n_to_fi
             fake_pp = random.normal(pp, dpp)
 
         fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit)
+    
+    lag_errors = np.std(fake_lags, 0)
+    correlation_errors = np.std(fake_corrs, 0)
 
-    return np.std(fake_lags, 0), np.std(fake_corrs, 0)
+    if stem is not None:
+        if len(ee_pulsed) != len(lags):
+            raise ValueError('You should provide energy vetcors with size %d to plot' % len(lags))
+        
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6, 8), sharex=True, gridspec_kw={'height_ratios': [1, 1],
+                                                                              'hspace': 0.0})
+        ax1.errorbar(ee_pulsed, correlations, xerr=dee_pulsed, yerr=correlation_errors, marker='.', linestyle='')
+        ax1.set_title(title)
+        ax1.set_ylabel('Correlation')
+        ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='x', linestyle='')
+        ax2.set_ylabel('Lag (phase units)')
+        fig.savefig(stem+'_lag_correlation.png' )
+
+    return lags, lag_errors, correlations, correlation_errors
 
 def get_target_coords_extern(input_name):
     from astroquery.simbad import Simbad
