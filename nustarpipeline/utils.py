@@ -1783,7 +1783,17 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     return file_name
 
 def get_cross_correlation(pp, plot=False, n_to_fit = 3):
+    """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the 
+    correlation vector
 
+    Args:
+        pp (numpy array): the nergy or time-phase matrix
+        plot (bool, optional): if making debug plots. Defaults to False.
+        n_to_fit (int, optional): number of bins to use for the fit on each side of the peak. Defaults to 3.
+
+    Returns:
+        numpy arrays: lag, correlation
+    """
     from lmfit.models import PolynomialModel, GaussianModel
     poly_mod = PolynomialModel(prefix='poly_', degree=0)
     gauss = GaussianModel(prefix='g'  + '_')
