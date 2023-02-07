@@ -829,7 +829,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
         force_recompute (bool, optional): _description_. Defaults to False.
 
     Returns:
-        _type_: _description_
+       
         output files: 
                1. the fit result
                2. the fit results to be plotted in a file
@@ -1373,7 +1373,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     return explore, emcee_plot
 
 
-def     error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
+def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
 
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
                                 n_simul=n_simul, n_harms=n_harm)
@@ -1782,8 +1782,16 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
             logger.info('%s %s' % (kk , orbit[kk]))
     return file_name
 
-def get_cross_correlation(pp, plot=False):
+def get_cross_correlation(pp, plot=False, n_to_fit = 3):
 
+    from lmfit.models import PolynomialModel, GaussianModel
+    poly_mod = PolynomialModel(prefix='poly_', degree=0)
+    gauss = GaussianModel(prefix='g'  + '_')
+
+    n_pulse=pp.shape[1]
+    if n_to_fit > n_pulse/3:
+        logger.warning('The pulse has size %s and you try to use % points' %(n_pulse, 2*n_to_fit+1))
+    
     correlation = []
     lag = []
     for i in range(pp.shape[0]):
@@ -1793,25 +1801,49 @@ def get_cross_correlation(pp, plot=False):
         y = (y - np.mean(y)) / np.std(y)
         corr = np.correlate(np.tile(x, 2), y) / len(x)
 
-        #TODO Find a better way to get lag and correlation, e.g. with a Gaussian fit
+        i_max = np.argmax(corr)
 
-        correlation.append(np.max(corr))
-        lag.append(np.argmax(corr))
+        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
+            to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit]
+        elif i_max - n_to_fit < 0:
+            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[0:i_max+n_to_fit]])
+        else:
+            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)]])
+            
+        
+        x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit, dtype=float) 
+        
+        pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
+        mod = poly_mod
+    
+        pars.update(gauss.make_params())
+        pars['g' +  '_center'].set(value=float(i_max), min=i_max-n_to_fit, max=i_max+n_to_fit)
+        pars['g' +  '_sigma'].set(value=1., min=0, max=n_to_fit)
+        pars['g' +  '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2*np.max(to_fit))
+        mod = mod + gauss
+        
+        out = mod.fit(to_fit, pars, x=x_to_fit)
 
-    if plot:
-        import matplotlib.pyplot as plt
-        plt.figure()
-        plt.subplot(1, 2, 1)
-        plt.plot(corr)
-        plt.subplot(1, 2, 2)
-        plt.plot(x)
-        plt.plot(y, linestyle='--')
+        correlation.append(np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))))
+        lag.append(out.best_values['g' +  '_center'])
+
+        if plot:
+            import matplotlib.pyplot as plt
+            plt.figure()
+            plt.subplot(1, 2, 1)
+            plt.plot(corr)
+            plt.title('correlation')
+            plt.axvline(lag[-1])
+            plt.axhline(correlation[-1])
+            plt.subplot(1, 2, 2)
+            plt.plot(x, label='Pulse')
+            plt.plot(y, linestyle='--', label='Average')
 
     lag = np.array(lag)
     lag[lag > (pp.shape[1]/2)] -= pp.shape[1]
     return lag, np.array(correlation)
 
-def get_cross_correlation_error(pp, dpp, n_simul=100, use_poisson=False):
+def get_cross_correlation_error(pp, dpp, n_simul=100, use_poisson=False, n_to_fit=3):
 
     fake_lags = np.empty([n_simul, pp.shape[0]], dtype=float)
     fake_corrs = np.empty([n_simul, pp.shape[0]], dtype=float)
@@ -1822,7 +1854,7 @@ def get_cross_correlation_error(pp, dpp, n_simul=100, use_poisson=False):
         else:
             fake_pp = random.normal(pp, dpp)
 
-        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp)
+        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit)
 
     return np.std(fake_lags, 0), np.std(fake_corrs, 0)
 
