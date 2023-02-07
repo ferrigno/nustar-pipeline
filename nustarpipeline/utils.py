@@ -1845,6 +1845,26 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
 
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100, 
                             use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title=''):
+    """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
+
+    Args:
+        pp (numpy array): energ-phase matrix
+        dpp (numpy array): energy-phase matrix error
+        ee_pulsed (list, optional): energy scale (only for plotting). Defaults to [].
+        dee_pulsed (list, optional): energy scale uncertainty (only for plotting). Defaults to [].
+        n_simul (int, optional): number of simulations to compute the error. Defaults to 100.
+        use_poisson (bool, optional): If using Poisson error. Defaults to False.
+        n_to_fit (int, optional): number of bins to fit the peak on each side of the maximum cross correlation. Defaults to 3.
+        debug_plot (bool, optional): if making debug plots. Defaults to False.
+        stem (_type_, optional): If not nome, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
+        title (str, optional): Title of the plot. Defaults to ''.
+
+    Raises:
+        ValueError: Value Error if the energy scale does not match the matrix when plotting
+
+    Returns:
+        numpy arrays: lags, lag_errors, correlations, correlation_errors
+    """    
 
     lags, correlations = get_cross_correlation(pp, n_to_fit=n_to_fit, plot=debug_plot)
 
