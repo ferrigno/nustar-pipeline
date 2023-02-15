@@ -975,6 +975,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         amplitude=[[0,-1,1]]
         n_gauss=1
 
+    e_turn = 0
     if make_double_fit:
         if division_derivative_order == 2:
             e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv_2, None, ind_range1)
@@ -1122,6 +1123,10 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     ax1.set_ylim(y_lim)
     #ax1.set_xlim(x_lim)
     ax1.set_title(title)
+    if noFe is False:
+        ax1.axvline(6.5, 0,1, linestyle='--', color='cyan')
+    for x in forced_gaussian_centroids:
+        ax1.axvline(x, 0,1, linestyle='--', color='cyan')
 
     ax2.set_ylabel('Residuals')
     #ax1.set_ylim(-0.1, 1)
@@ -1129,11 +1134,13 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         ax2.errorbar(ee_pulsed, np.concatenate([bb_low, bb_high]), xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
     else:
         ax2.errorbar(ee_pulsed, bb_low, xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
+
+        
     ax2.axhline(y=0, color='k', linestyle='--')
     if save_plot:
         plt.savefig(stem + 'global_pulsed_fitted.pdf')
 
-    return pulsed_fit_low, pulsed_fit_high
+    return pulsed_fit_low, pulsed_fit_high, e_turn
 
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
@@ -1252,6 +1259,8 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         ax1.set_ylabel('PF')
         ax1.set_ylim(y_lim)
         ax1.set_xlim(x_lim)
+        for N in range(1, n_gauss+1):
+            ax1.axvline(center[N - 1][0], 0, 1, linestyle='--', color='cyan')
         
         ax2.set_ylabel('Residuals')
         #ax1.set_ylim(-0.1, 1)
