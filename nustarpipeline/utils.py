@@ -1647,7 +1647,7 @@ def get_fourier_coeff(pulse, n=2):
     phi = np.angle(ff[1:n+1])/2/np.pi
     return a, phi
 
-def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2):
+def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False):
 
     sim_a = []
     sim_phi = []
@@ -1663,12 +1663,52 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
     err_a = np.zeros(n)
     err_phi = np.zeros(n)
     for i in range(n):
-        y = [x[i] for x in sim_a ]
+        y = np.array([x[i] for x in sim_a ])
         err_a[i] = np.std(y)
-        y = [x[i] for x in sim_phi ]
+        y = np.array([x[i] for x in sim_phi ])
+        y = align_phases(y, debug=debug)
         err_phi[i] = np.std(y)
         
     return err_a, err_phi
+
+def align_phases(y, nbins=20, debug=False, distance_factor=2):
+    hist,bins = np.histogram(y, bins=nbins)
+    from scipy.signal import find_peaks
+    peaks, _ = find_peaks(np.concatenate(([np.min(hist)],hist, [np.min(hist)])), distance=nbins/distance_factor)#, prominence=(0.5))
+    peaks-=1
+    if(debug):
+        plt.figure()
+        plt.hist(y, bins=nbins)
+
+        print(hist)
+        print(bins)
+        print(peaks)
+        
+    if (len(peaks) > 1):
+        ind_division = int((peaks[0]+peaks[1])/2)
+        if (peaks[0] > 0.25*nbins and peaks[0] < 0.75*nbins ) or (peaks[1] > 0.25*nbins and peaks[1] < 0.75*nbins ):
+            if debug:
+                print("No phase shift for two peaks")
+        else:
+            phase_division = bins[ind_division]
+            if debug:
+                print("two peaks, phase_Division %f" % phase_division)
+            y[y>phase_division]-=1.
+    elif len(peaks) == 1:
+        if peaks[0] < nbins/4:
+            phase_division = bins[int(0.75*nbins)]
+            if debug:
+                print("Phase_division" ,phase_division)
+                print(np.sum(y>phase_division))
+            y[y>phase_division]-=1
+        if peaks[0]>0.75*nbins:
+            phase_division = bins[int(0.25*nbins)]
+            if debug:
+                print("Phase_division" ,phase_division)
+                print(np.sum(y>phase_division))
+            y[y<phase_division]+=1
+            
+    return y
 
 def rate_filter(time, rate, drate, level_down=0, level_up = 1e10, quantile=0.8, make_plot=True, 
                 far=1e-4, rate_label='rate', histo_bins=300):
