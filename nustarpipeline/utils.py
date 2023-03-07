@@ -759,6 +759,7 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
     return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
 
+
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
     a0 = np.mean(counts)
     K = n_harm
@@ -868,7 +869,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
         
     if output_file is not None:
         with open(output_file, 'w') as ff:
-            ff.write("Energy Energy_error Pullsed_fraction Pulsed_fraction_Error\n")
+            ff.write("Energy Energy_error Pulsed_fraction Pulsed_fraction_Error\n")
             for i in range(0, len(e_min)):
                 ff.write("%.2f %.2f %.4f %.4f\n" % (ee_pulsed[i], dee_pulsed[i], 
                             pulsed_frac[i], dpulsed_frac[i]))
@@ -1403,7 +1404,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
     :param x: pulse profile
     :param dx: pulse profile uncertainty
-    :param level: confidenvce level for chi^2 test to stop number of harmonics (default 0.1)
+    :param level: confidence level for chi^2 test to stop number of harmonics (default 0.1)
     :param n_harm_min: minimum number of harmonics to use (default 2)
     :param n_harm_max: minimum number of harmonics to use (default -1 takes the size of pulse profile)
     :param plot: plot the pulse profile
@@ -1426,6 +1427,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         y = np.real(ifft)
         #Necessary to avoid infinite for zero uncertaity
         ind = dx > 0
+        #print(ind)
         chi2_val = np.sum(((x[ind] - y[ind]) / dx[ind]) ** 2)
         dof = max(1, n - (1 + 2 * (n_harm - 1)))
         chi2_sf = chi2.sf(chi2_val, dof)
@@ -1456,6 +1458,35 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
             plt.savefig('rms_%s.pdf' % label)
 
     return pulsed_frac
+
+def pulse_fraction_area(x,dx):
+    '''
+    : param x : pulse profile
+    : param dx : error on pulse profile
+    : return: pfarea pulse profile with area method
+    : REMEMBER: PF_AREA is a factor 2**(1./2)*PF_rms and others (reminder printed)
+    '''
+    xmin = np.min(x)
+    fractional = np.zeros(len(x))
+    fractional = np.array(x)-xmin
+    pfarea = np.sum(fractional)/np.sum(x)
+    logger.info('remember PF is a factor  of about 1.4 the other PFs')
+
+    return pfarea
+
+def pf_rms_counts(x,dx):
+    '''
+    param x : pulse profile
+    param x: error on pulse profile
+    return: pf_counts
+    '''
+    avg_cts=np.mean(x)
+    dev = np.zeros(len(x))
+    dev = (np.array(x)-avg_cts)**2
+    devi = np.sum(dev-np.array(dx)**2)
+    pf_rms_cts = (1./ avg_cts) * np.sqrt( 1./len(x) * devi)
+    return pf_rms_cts
+
 
 def pulse_fraction_from_data_min_max(x,dx):
 
