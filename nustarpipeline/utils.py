@@ -759,6 +759,17 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
     return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
 
+def pulsed_fraction_area(c): 
+    """It computes the pulsed fraction with the Area method (ref. )
+
+    Args:
+        c (numpy array): the pulse profile
+
+    Returns:
+       numpy float: the pulsed fraction
+    """    
+    return np.sum(c-np.min(c))/np.sum(c)
+
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
     a0 = np.mean(counts)
     K = n_harm
@@ -1450,6 +1461,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
 
     if verbose:
         logger.info("Used %d harmonics for pulse description" % n_harm)
+    
     a = np.absolute(fft) / n
     pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
 
@@ -1693,7 +1705,7 @@ def align_phases(y, nbins=20, debug=False, distance_factor=2):
         print(bins)
         print(peaks)
         
-    if (len(peaks) > 1):
+    if (len(peaks) == 2):
         ind_division = int((peaks[0]+peaks[1])/2)
         if (peaks[0] > 0.25*nbins and peaks[0] < 0.75*nbins ) or (peaks[1] > 0.25*nbins and peaks[1] < 0.75*nbins ):
             if debug:
@@ -1939,7 +1951,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
 
         fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit)
     
-    lag_errors = np.std(fake_lags, 0)
+    lag_errors = np.std(align_phases(fake_lags), 0)
     correlation_errors = np.std(fake_corrs, 0)
 
     if stem is not None:
