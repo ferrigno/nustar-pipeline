@@ -119,6 +119,7 @@ def plot_periodogram():
     from IPython.display import Image
     from IPython.display import display
     _ = display(Image(filename='tmp.gif', format="gif"))
+    return
 
 
 efold_cmd='''14
@@ -342,10 +343,6 @@ no
 
 '''
 
-#event_file_name  gti_file_name  output_event_file_name
-
-
-
 def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None):
     
     '''
@@ -472,7 +469,7 @@ def pad_matrix_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max):
     return np.array(new_x1_min), np.array(new_x1_max), np.array(new_pp1), np.array(new_dpp1)
 
 
-def read_one_matrix(kind, unit, background_difference_limit=5):
+def read_one_matrix(kind, unit, background_difference_limit=5, use_counts=False, subtract_background=True):
     '''
 
     :param kind: 'E' for Energy-Phase, 'T' for Time-Phase
@@ -481,6 +478,7 @@ def read_one_matrix(kind, unit, background_difference_limit=5):
             =0 does not subtract the background
             <0 subtracts the background after padding background matrix with zeros
             >0  if sizes of source and background matrices differs by more than this value, it will skip subtraction
+    :param use_counts: if correcting for the exposure
     :return: x_min lower edge of time or energy bins
              x_min upper edge of time or energy bins,
              pp matrix
@@ -509,47 +507,64 @@ def read_one_matrix(kind, unit, background_difference_limit=5):
     t_maxA = ff[1].data[key2]
     ptA = ff[1].data['MATRIX']
     dptA = ff[1].data['ERROR']
+    if 'Exposure' in ff[1].data.names:
+        exposureA = ff[1].data['Exposure']
+    else:
+        exposureA = np.ones(ptA.shape)
     ff.close()
+    if use_counts:
+        ptA *= exposureA
+        dptA *= exposureA
 
     ff = pf.open(fname_bck, 'readonly')
     t_minAb = ff[1].data[key1]
     t_maxAb = ff[1].data[key2]
     ptbA = ff[1].data['MATRIX']
     dptbA = ff[1].data['ERROR']
+    if 'Exposure' in ff[1].data.names:
+        exposure_bA = ff[1].data['Exposure']
+    else:
+        exposure_bA = np.ones(ptbA.shape)
     ff.close()
 
-    if background_difference_limit < 0:
-        t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
-            pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
-        ptA -= ptbA
-        dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
-        logger.info('Subtracted the background, possibly padded with zeros')
-    elif background_difference_limit > 0:
-        if np.abs(len(t_minA) - len(t_minAb)) < background_difference_limit:
-            indA, indAb = get_ind_combine(t_minA, t_minAb)
-            t_minA = t_minA[indA]
-            t_maxA = t_maxA[indA]
+    if use_counts:
+        ptbA *= exposure_bA
+        dptbA *= exposure_bA
+    if subtract_background:
+        if background_difference_limit < 0:
+            t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
+                pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
+            ptA -= ptbA
+            dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
+            logger.info('Subtracted the background, possibly padded with zeros')
+        elif background_difference_limit > 0:
+            if np.abs(len(t_minA) - len(t_minAb)) < background_difference_limit:
+                indA, indAb = get_ind_combine(t_minA, t_minAb)
+                t_minA = t_minA[indA]
+                t_maxA = t_maxA[indA]
 
-            ptA = ptA[indA, :] - ptbA[indAb, :]
-            dptA = np.sqrt(dptA[indA, :] ** 2 + dptbA[indAb, :] ** 2)
-            logger.info('Subtracted the background')
-        else:
-            logger.info('We do not subtract the background because the difference in matrix dimension is %d' %
-                        np.abs(len(t_minA) - len(t_minAb)))
+                ptA = ptA[indA, :] - ptbA[indAb, :]
+                dptA = np.sqrt(dptA[indA, :] ** 2 + dptbA[indAb, :] ** 2)
+                logger.info('Subtracted the background')
+            else:
+                logger.info('We do not subtract the background because the difference in matrix dimension is %d' %
+                            np.abs(len(t_minA) - len(t_minAb)))
     else:
         logger.info("Not subtracting the background")
 
     return t_minA, t_maxA, ptA, dptA
 
-def read_and_sum_matrixes(kind, background_difference_limit=5):
+def read_and_sum_matrixes(kind, background_difference_limit=5, use_counts=False, subtract_background=True):
     '''
 
     :param kind: 'E' for ENERGY-Phase, 'T'  for 'TIME-Phase
     :param background_difference_limit:
     :return:
     '''
-    t_minA, t_maxA, ptA, dptA = read_one_matrix(kind, 'A', background_difference_limit=background_difference_limit)
-    t_minB, t_maxB, ptB, dptB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit)
+    t_minA, t_maxA, ptA, dptA = read_one_matrix(kind, 'A', background_difference_limit=background_difference_limit, use_counts=use_counts
+                                                , subtract_background=subtract_background)
+    t_minB, t_maxB, ptB, dptB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit, use_counts=use_counts
+                                                , subtract_background=subtract_background)
 
     if background_difference_limit > 0 :
         indA, indB = get_ind_combine(t_minA, t_minB)
@@ -690,7 +705,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
             run()
             shutil.copy('%s%s_TPHASE.fits' % (tt, unit), '%s%s_TPHASE_%03d.fits' % (tt, unit, n_bins))
 
-def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=False):
+def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=False, use_counts=False):
     '''
 
     :param e_min: array with minimum energy of each bin
@@ -730,8 +745,12 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
             logger.debug(s_n)
             #print(np.sum(np.abs(p1)), np.sqrt(np.sum(dp1 ** 2)), s_n)
             if s_n >= min_s_n or i2 == len(e_min) - 1:
-                new_pulses.append(p1/float(i2-i1))
-                dnew_pulses.append(dp1/float(i2-i1))
+                if use_counts:
+                    new_pulses.append(p1)
+                    dnew_pulses.append(dp1)
+                else:
+                    new_pulses.append(p1/float(i2-i1))
+                    dnew_pulses.append(dp1/float(i2-i1))
                 new_e_mins.append(e_min[i1])
                 new_e_maxs.append(e_max[i2 - 1])
                 logger.debug("Boom %f %d %d " % (s_n, i1, i2))
@@ -759,18 +778,31 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
     return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
 
-def pulsed_fraction_area(c): 
+def pulsed_fraction_area(c, dc): 
     """It computes the pulsed fraction with the Area method (ref. )
+    remember PF is a factor  of about 1.4 the other PFs
 
     Args:
         c (numpy array): the pulse profile
+        dc (numpy array): the pulse profile uncertainty [used for error computation]
 
     Returns:
        numpy float: the pulsed fraction
-    """    
+    """
+    logger.debug('remember PF is a factor  of about 1.4 the other PFs')
     return np.sum(c-np.min(c))/np.sum(c)
 
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
+    """pulsed fractio computation from fixed number of harmonics
+        following XXXX
+    Args:
+        counts (_type_): pulse profile
+        counts_err (_type_): pulse profile uncertainty
+        n_harm (int, optional): number of used harmonics. Defaults to 3.
+
+    Returns:
+        numppy double: pulsed fraction
+    """    
     a0 = np.mean(counts)
     K = n_harm
     N = np.size(counts)
@@ -1408,17 +1440,32 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
     :param kwargs: additional arguments to the function to be computed
     :return:
     '''
+        
     simul_rms = []
+    simul_harm = []
     for i in range(n_simul):
         if use_poisson:
-            fp = random.poisson(counts)
+            fp = random.poisson(np.max( [np.ones(len(counts)), counts], axis=0))
         else:
-            fp = random.normal(counts, counts_err)
-        simul_rms.append(method(fp, counts_err, **kwargs))
+            fp = random.normal(counts, np.max( [np.ones(len(counts_err)), counts_err], axis=0))
+        if 'verbose' in kwargs and kwargs['verbose']:
+            x,y = method(fp, counts_err, **kwargs)
+            simul_rms.append(x)
+            simul_harm.append(y)
+        else:
+            simul_rms.append(method(fp, counts_err, **kwargs))
 
-    return np.std(simul_rms)
+    if 'plot' in kwargs and kwargs['plot']:
+        fig, axes = plt.subplots(1,2)
+        axes[0].hist(simul_rms, bins=10)
+        axes[1].hist(simul_harm, bins=10)
 
-def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=True, label=''):
+    if 'verbose' in kwargs and kwargs['verbose']:
+        return np.std(simul_rms), np.max(simul_harm), np.min(simul_harm)
+    else:
+        return np.std(simul_rms)
+
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label=''):
     '''
     Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
     :param x: pulse profile
@@ -1428,18 +1475,19 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     :param n_harm_max: minimum number of harmonics to use (default -1 takes the size of pulse profile)
     :param plot: plot the pulse profile
     :param lavel: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
+    ;parma verbose (bool): if true it returns both pulsed_frac, n_harm, if false just the pulsed_frac
     :return: pulsed fraction (float)
     '''
     # import scipy.stats.chisquare as chi2
     from scipy.stats import chi2
     n = len(x)
 
-    if n_harm_max < n_harm_min or n_harm_max > n/2:
-        n_harm_max = n / 2
+    if n_harm_max < n_harm_min or n_harm_max+1 > n/2:
+        n_harm_max = n / 2 - 1
 
     fft = np.fft.fft(x)
     old_chi2_sf = -1.0
-    for n_harm in range(int(n_harm_min), int(n_harm_max)):
+    for n_harm in range(int(n_harm_min), int(n_harm_max)+1):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
         ifft = np.fft.ifft(fft * mask)
@@ -1455,56 +1503,40 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
         # so we stop in any case (condition chi2_sf < old_chi2_sf)
         if chi2_sf > level or (chi2_sf < old_chi2_sf and chi2_sf > level/100.):
-            if verbose:
-                logger.info('chi2_sf = %e (level is %.2f) old_chi2_sf = %e' % (chi2_sf, level, old_chi2_sf))
+            logger.debug('chi2_sf = %e (level is %.2f) old_chi2_sf = %e' % (chi2_sf, level, old_chi2_sf))
             break
         old_chi2_sf = chi2_sf
 
-    if verbose:
-        logger.info("Used %d harmonics for pulse description" % n_harm)
+    logger.debug("Used %d harmonics for pulse description" % n_harm)
     
     a = np.absolute(fft) / n
     pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
 
     if plot:
         import matplotlib.pyplot as plt
-        plt.figure()
+        #plt.figure()
         f = np.linspace(0, 1, n)
-        plt.errorbar(f, x, yerr=dx, marker='.', label='data %s' % label)
-        plt.plot(f, y, label='%d harmonics' % n_harm)
+        plt.errorbar(f, x, yerr=dx, marker='.', label='data %s' % label, linestyle='')
+        plt.plot(f, y, label='%d harmonics' % n_harm, linestyle='--')
         plt.xlabel('Phase')
         plt.legend()
         if label != '':
             plt.savefig('rms_%s.pdf' % label)
-
-    return pulsed_frac
-
-def pulse_fraction_area(x,dx):
-    '''
-    : param x : pulse profile
-    : param dx : error on pulse profile
-    : return: pfarea pulse profile with area method
-    : REMEMBER: PF_AREA is a factor 2**(1./2)*PF_rms and others (reminder printed)
-    '''
-    xmin = np.min(x)
-    fractional = np.zeros(len(x))
-    fractional = np.array(x)-xmin
-    pfarea = np.sum(fractional)/np.sum(x)
-    logger.info('remember PF is a factor  of about 1.4 the other PFs')
-
-    return pfarea
+    if verbose:
+        return pulsed_frac, n_harm
+    else:
+        return pulsed_frac
 
 def pf_rms_counts(x,dx):
     '''
     param x : pulse profile
-    param x: error on pulse profile
+    param dx: error on pulse profile
     return: pf_counts
     '''
     avg_cts=np.mean(x)
-    dev = np.zeros(len(x))
     dev = (np.array(x)-avg_cts)**2
     devi = np.sum(dev-np.array(dx)**2)
-    pf_rms_cts = (1./ avg_cts) * np.sqrt( 1./len(x) * devi)
+    pf_rms_cts = (1./ avg_cts) * np.sqrt( devi/len(x) )
     return pf_rms_cts
 
 
