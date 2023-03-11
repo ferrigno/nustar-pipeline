@@ -469,8 +469,10 @@ def pad_matrix_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max):
     return np.array(new_x1_min), np.array(new_x1_max), np.array(new_pp1), np.array(new_dpp1)
 
 
-def read_one_matrix(kind, unit, background_difference_limit=5, use_counts=False, subtract_background=True):
+def read_one_matrix(kind, unit, background_difference_limit=-1, use_counts=False, subtract_background=True):
     '''
+    Read matrix from one NuSTAR unit and optionally subtract the background.
+    Note that if background_difference_limit>0, the output source and background matrixes might have different shape
 
     :param kind: 'E' for Energy-Phase, 'T' for Time-Phase
     :param unit: 'A' or 'B' for FPM unit
@@ -483,6 +485,9 @@ def read_one_matrix(kind, unit, background_difference_limit=5, use_counts=False,
              x_min upper edge of time or energy bins,
              pp matrix
              dpp matrix of uncertainties
+             pp_b background matrix
+             dpp_b matrix of background uncertainties
+             
     '''
     import astropy.io.fits as pf
 
@@ -530,15 +535,18 @@ def read_one_matrix(kind, unit, background_difference_limit=5, use_counts=False,
     if use_counts:
         ptbA *= exposure_bA
         dptbA *= exposure_bA
-    if subtract_background:
+    
         if background_difference_limit < 0:
             t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
                 pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
-            ptA -= ptbA
-            dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
-            logger.info('Subtracted the background, possibly padded with zeros')
+            if subtract_background:
+                ptA -= ptbA
+                dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
+                logger.info('Subtracted the background, possibly padded with zeros')
+            else:
+                logger.info("Not subtracting the background")
         elif background_difference_limit > 0:
-            if np.abs(len(t_minA) - len(t_minAb)) < background_difference_limit:
+            if np.abs(len(t_minA) - len(t_minAb)) < background_difference_limit and subtract_background:
                 indA, indAb = get_ind_combine(t_minA, t_minAb)
                 t_minA = t_minA[indA]
                 t_maxA = t_maxA[indA]
@@ -547,23 +555,32 @@ def read_one_matrix(kind, unit, background_difference_limit=5, use_counts=False,
                 dptA = np.sqrt(dptA[indA, :] ** 2 + dptbA[indAb, :] ** 2)
                 logger.info('Subtracted the background')
             else:
-                logger.info('We do not subtract the background because the difference in matrix dimension is %d' %
-                            np.abs(len(t_minA) - len(t_minAb)))
-    else:
-        logger.info("Not subtracting the background")
+                logger.info('We do not subtract the background: difference in matrix dimension is %d and subtract_backgroun is %b' %
+                            (np.abs(len(t_minA) - len(t_minAb)), subtract_background))
 
-    return t_minA, t_maxA, ptA, dptA
 
-def read_and_sum_matrixes(kind, background_difference_limit=5, use_counts=False, subtract_background=True):
+    return t_minA, t_maxA, ptA, dptA, ptbA, dptbA
+
+def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False, subtract_background=True):
     '''
-
+    Reads and sum matrixes fromt he two NuSTAR units
+    (Note that if background_difference_limit>0, the method is not tested as the output source and background matrixes might have different shape)
+    
     :param kind: 'E' for ENERGY-Phase, 'T'  for 'TIME-Phase
-    :param background_difference_limit:
+    :param background_difference_limit: if >0 removes at most this number of rows to match background and source matrixes
+                                        if <=0 it pads the smalle matrix with zeros (default -1)
+    :param subtract background: boolean to subtract the background (default true)
     :return:
+    x_min array of minimum times or energies 
+    x_max array of maximum times or energies
+    pp matrix
+    dpp matrix uncertainties
+    pp_b backound matrix
+    dpp_b background matrix uncertainties
     '''
-    t_minA, t_maxA, ptA, dptA = read_one_matrix(kind, 'A', background_difference_limit=background_difference_limit, use_counts=use_counts
+    t_minA, t_maxA, ptA, dptA, ptbA, dptbA = read_one_matrix(kind, 'A', background_difference_limit=background_difference_limit, use_counts=use_counts
                                                 , subtract_background=subtract_background)
-    t_minB, t_maxB, ptB, dptB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit, use_counts=use_counts
+    t_minB, t_maxB, ptB, dptB, ptbB, dptbB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit, use_counts=use_counts
                                                 , subtract_background=subtract_background)
 
     if background_difference_limit > 0 :
@@ -572,18 +589,26 @@ def read_and_sum_matrixes(kind, background_difference_limit=5, use_counts=False,
         t_max = t_maxA[indA]
         pp = ptA[indA, :] + ptB[indB, :]
         dpp = np.sqrt(dptA[indA, :] ** 2 + dptB[indB, :] ** 2)
+        pp_b = ptbA[indA, :] + ptbB[indB, :]
+        dpp_b = np.sqrt(dptbA[indA, :] ** 2 + dptbB[indB, :] ** 2)
+        
     else:
         t_min, t_max, ptA, dptA, t_minB, t_maxB, ptB, dptB = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minB, t_maxB, ptB, dptB)
-
+        _, _, ptbA, dptbA, t_minB, t_maxB, ptbB, dptbB = \
+            pad_matrices_with_zeros(t_minA, t_maxA, ptbA, dptbA, t_minB, t_maxB, ptbB, dptbB)
+        #print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         pp = ptA + ptB
         dpp = np.sqrt(dptA ** 2 + dptB ** 2)
+        pp_b = ptbA + ptbB
+        dpp_b = np.sqrt(dptbA ** 2 + dptbB ** 2)
+        
 
     logger.info('Matrix for unit A has size %d x %d ' % (ptA.shape[0], ptA.shape[1]))
     logger.info('Matrix for unit B has size %d x %d ' % (ptB.shape[0], ptB.shape[1]))
     logger.info('The combined matrix has size %d x %d' % (pp.shape[0], pp.shape[1]))
 
-    return t_min, t_max, pp, dpp
+    return t_min, t_max, pp, dpp, pp_b, dpp_b
 
 def get_ind_combine_engine(x1, x2):
     '''
@@ -705,7 +730,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
             run()
             shutil.copy('%s%s_TPHASE.fits' % (tt, unit), '%s%s_TPHASE_%03d.fits' % (tt, unit, n_bins))
 
-def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=False, use_counts=False):
+def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=False, use_counts=False, background=None):
     '''
 
     :param e_min: array with minimum energy of each bin
@@ -714,11 +739,14 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
     :param dpp: 2-d array with pulse profile uncertainties
     :param min_s_n: minimum S/N for rebin
     :param only_pulsed:  it subtracts the average value before rebinning
+    ;param background a couple (background, background_uncertainty)
     :return:
     new_e_mins rebinned array with minimum energy of each bin
     new_e_maxs rebinned array with maximum energy of each bin
     new_pulses rebinned 2-d array with pulse profiles
     dnew_pulses rebinned 2-d array with pulse profile uncertainties
+    (new_background rebinned 2-d array with background pulse profiles
+    dnew_background rebinned 2-d array with background pulse profiles uncertainties) - returned only is background is not None 
     '''
 
     new_pulses = []
@@ -730,9 +758,20 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
 
     pp = copy.deepcopy(pp_input)
     dpp = copy.deepcopy(dpp_input)
+
+    if background is not None:
+        pp_b = copy.deepcopy(background[0])
+        dpp_b = copy.deepcopy(background[1])
+
+        new_pulses_b = []
+        dnew_pulses_b = []
+
     while i1 < len(e_min) - 1:
         p1 = copy.copy(pp[i1, :])
         dp1 = copy.copy(dpp[i1, :])
+        if background is not None:
+            p1_b = copy.copy(pp_b[i1, :])
+            dp1_b = copy.copy(dpp_b[i1, :])
         logger.debug('%d' % i1)
         for i2 in range(i1 + 1, len(e_min)):
 
@@ -751,6 +790,13 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
                 else:
                     new_pulses.append(p1/float(i2-i1))
                     dnew_pulses.append(dp1/float(i2-i1))
+                if background is not None:
+                    if use_counts:
+                        new_pulses_b.append(p1_b)
+                        dnew_pulses_b.append(dp1_b)
+                    else:
+                        new_pulses_b.append(p1_b/float(i2-i1))
+                        dnew_pulses_b.append(dp1_b/float(i2-i1))
                 new_e_mins.append(e_min[i1])
                 new_e_maxs.append(e_max[i2 - 1])
                 logger.debug("Boom %f %d %d " % (s_n, i1, i2))
@@ -766,17 +812,25 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
 
                 p1 += pp[i2, :]
                 dp1 = np.sqrt(dp1 ** 2 + dpp[i2, :] ** 2)
+                if background is not None:
+                    p1_b += pp_b[i2, :]
+                    dp1_b = np.sqrt(dp1_b ** 2 + dpp_b[i2, :] ** 2)
+                    
                 # print("i2", i2)
                 # print(np.count_nonzero(p1), np.count_nonzero(pp[i2, :]))
                 #It may happen that 1 background photon (negative rate) makes a bin to zero
                 # if np.count_nonzero(p1) < old_nonzero:
                 #     print(p1)
                 #     print(pp[i2, :])
-                old_nonzero = np.count_nonzero(p1)
+                #old_nonzero = np.count_nonzero(p1)
 
 
     logger.info('We rebinned from %d to %d bins at a minimum S/N of %.1f' % (len(e_min), len(new_e_mins), min_s_n))
-    return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
+    # not sure this is a good practice
+    if background is None:
+        return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
+    else:
+        return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses), np.array(new_pulses_b), np.array(dnew_pulses_b)
 
 def pulsed_fraction_area(c, dc): 
     """It computes the pulsed fraction with the Area method (ref. )
@@ -793,6 +847,7 @@ def pulsed_fraction_area(c, dc):
     return np.sum(c-np.min(c))/np.sum(c)
 
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
+    #TODO implement optimal number of harmonics, from Archibald et al. (2014)
     """pulsed fractio computation from fixed number of harmonics
         following XXXX
     Args:
@@ -904,7 +959,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
             dpulsed_frac[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms, n_harm=3)
         else:
         #RMS with adaptive n_harm
-            print(e_min[i], e_max[i])
+            # print(e_min[i], e_max[i])
             pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=8, plot=False)
             dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=0.1, n_harm_min=2, 
                                                          n_harm_max=8, verbose=False,  n_simul=300)
@@ -1770,25 +1825,22 @@ def align_phases(y, nbins=20, debug=False, distance_factor=2):
     if (len(peaks) == 2):
         ind_division = int((peaks[0]+peaks[1])/2)
         if (peaks[0] > 0.25*nbins and peaks[0] < 0.75*nbins ) or (peaks[1] > 0.25*nbins and peaks[1] < 0.75*nbins ):
-            if debug:
-                print("No phase shift for two peaks")
+            
+            logger.debug("No phase shift for two peaks")
         else:
             phase_division = bins[ind_division]
-            if debug:
-                print("two peaks, phase_Division %f" % phase_division)
+            logger.debug("two peaks, phase_Division %f" % phase_division)
             y[y>phase_division]-=1.
     elif len(peaks) == 1:
         if peaks[0] < nbins/4:
             phase_division = bins[int(0.75*nbins)]
-            if debug:
-                print("Phase_division" ,phase_division)
-                print(np.sum(y>phase_division))
+            logger.debug("Phase_division" ,phase_division)
+            logger.debug(np.sum(y>phase_division))
             y[y>phase_division]-=1
         if peaks[0]>0.75*nbins:
             phase_division = bins[int(0.25*nbins)]
-            if debug:
-                print("Phase_division" ,phase_division)
-                print(np.sum(y>phase_division))
+            logger.debug("Phase_division" ,phase_division)
+            logger.debug(np.sum(y>phase_division))
             y[y<phase_division]+=1
             
     return y
