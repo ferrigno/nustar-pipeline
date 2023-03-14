@@ -916,7 +916,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
         for k in range(1,K):
             cumulative_sum[k] = np.sum( (a[0:k]/sigma_a[0:k])**2 + (b[0:k]/sigma_b[0:k])**2)
         max_harm = np.argmax(cumulative_sum - m4)+1
-        logger.info("We stop at %d harmonics" % max_harm)
+        logger.debug("We stop at %d harmonics" % max_harm)
     else:
         max_harm = n_harm
     somma = a[0:max_harm] ** 2 + b[0:max_harm] ** 2
@@ -925,7 +925,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     bla = somma - differenza
     # print('diff: ',differenza)
     if background is not None and background_error is not None:
-        a0 = subtract_background(a0, background,background_error)
+        a0 = subtract_background(a0, background, background_error)
     PF_rms = np.sqrt(2 * sum(bla)) / a0
 
     if plot:
@@ -963,12 +963,12 @@ def subtract_background(a0, background, background_error):
     ind = background_error > 0
     if np.sum(ind)>0:
         background_level = np.sum(background[ind]/background_error[ind]**2) / np.sum(1./background_error[ind]**2)
-        logger.info('Background level %f' % background_level)
-        a0 -= background_level
+        logger.debug('Background level %f' % background_level)
+        a0_out = a0 - background_level
         if a0 == 0:
             logger.warning('continuum level is zero')
             #raise Exception
-    return a0
+    return a0_out
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, force_recompute=False):
     """ thi functions is made to be a wrapper of different 
