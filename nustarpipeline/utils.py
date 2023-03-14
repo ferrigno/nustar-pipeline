@@ -832,7 +832,7 @@ def rebin_matrix(e_min, e_max, pp_input, dpp_input, min_s_n = 50, only_pulsed=Fa
     else:
         return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses), np.array(new_pulses_b), np.array(dnew_pulses_b)
 
-def pulsed_fraction_area(c, dc): 
+def pulsed_fraction_area(c, dc, background=None, background_error=None): 
     """It computes the pulsed fraction with the Area method (ref. )
     remember PF is a factor  of about 1.4 the other PFs
 
@@ -844,23 +844,30 @@ def pulsed_fraction_area(c, dc):
        numpy float: the pulsed fraction
     """
     logger.debug('remember PF is a factor  of about 1.4 the other PFs')
-    return np.sum(c-np.min(c))/np.sum(c)
+    a0 = 0
+    if background is not None and background_error is not None:
+        a0 = subtract_background(a0, background,background_error)
+    return np.sum(c-np.min(c)+a0)/np.sum(c+a0)
 
-def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
-    #TODO implement optimal number of harmonics, from Archibald et al. (2014)
+def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None, background_error=None, plot=False, label='', verbose=False):
+    
     """pulsed fractio computation from fixed number of harmonics
-        following XXXX
+        following Archibald et al (2014) that uses de Jager et al. (1986)
+        we use and optimal number of harmonics, from Archibald et al. (2014), ppendix A
     Args:
         counts (_type_): pulse profile
         counts_err (_type_): pulse profile uncertainty
-        n_harm (int, optional): number of used harmonics. Defaults to 3.
+        n_harm (int, optional): number of used harmonics. If <=0, it determines the optimal number. default -1
 
     Returns:
         numppy double: pulsed fraction
-    """    
+    """   
+
     a0 = np.mean(counts)
-    K = n_harm
     N = np.size(counts)
+    K = n_harm
+    if n_harm <= 0:
+        K = int(N/2)
 
     A = np.zeros(K)
     B = np.zeros(K)
@@ -903,19 +910,69 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=3):
         sigma_b[k] = (1. / (N ** 2)) * SIGMA_B
         k = k + 1
 
-    somma = a ** 2 + b ** 2
+    if n_harm <=0:
+        m4 = 4*np.arange(1,K+1)
+        cumulative_sum = np.zeros(K)
+        for k in range(1,K):
+            cumulative_sum[k] = np.sum( (a[0:k]/sigma_a[0:k])**2 + (b[0:k]/sigma_b[0:k])**2)
+        max_harm = np.argmax(cumulative_sum - m4)+1
+        logger.info("We stop at %d harmonics" % max_harm)
+    else:
+        max_harm = n_harm
+    somma = a[0:max_harm] ** 2 + b[0:max_harm] ** 2
     # print(somma)
-    differenza = sigma_a ** 2 + sigma_b ** 2
+    differenza = sigma_a[0:max_harm] ** 2 + sigma_b[0:max_harm] ** 2
     bla = somma - differenza
     # print('diff: ',differenza)
+    if background is not None and background_error is not None:
+        a0 = subtract_background(a0, background,background_error)
     PF_rms = np.sqrt(2 * sum(bla)) / a0
-    return (PF_rms)
+
+    if plot:
+        import matplotlib.pyplot as plt
+        #plt.figure()
+        f = np.linspace(0, 1, int(N))
+        if n_harm > 1:
+            plt.errorbar(f, counts, yerr=counts_err, marker='.', label='data %s' % label, linestyle='')
+        else:
+            plt.plot(np.arange(1,K+1), cumulative_sum - m4, label='data %s' % label)
+        #plt.plot(f, y, label='%d harmonics' % n_harm, linestyle='--')
+        plt.xlabel('Phase')
+        plt.legend()
+        if label != '':
+            plt.savefig('rms_%s.pdf' % label)
+    if verbose:
+        return PF_rms, max_harm
+    else:
+        return PF_rms
+
+def subtract_background(a0, background, background_error):
+    """subtracts background from the average
+
+    Args:
+        a0 (float): input average
+        background (numpy array): vector of background values
+        background_error (numpy array): vector of background values uncertainties
+
+    Raises:
+        Exception: if the subtracted continuun level is zero should we raise an exception ?
+
+    Returns:
+        a0 (loat): background subtracted average
+    """
+    ind = background_error > 0
+    if np.sum(ind)>0:
+        background_level = np.sum(background[ind]/background_error[ind]**2) / np.sum(1./background_error[ind]**2)
+        logger.info('Background level %f' % background_level)
+        a0 -= background_level
+        if a0 == 0:
+            logger.warning('continuum level is zero')
+            #raise Exception
+    return a0
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, force_recompute=False):
-    """ this function fits an input energy range of the pulse profile.
-        the fitting function will be a simple polynomial + gaussian
-        the aim is to retrieve basic gaussian parameters to be compared
-        to those obtained in spectral analysis around Ecycl.
+    """ thi functions is made to be a wrapper of different 
+    methods to compute the pulsed fraction
 
     Args:
         e_min (_type_): _description_
@@ -1486,25 +1543,35 @@ def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
                                 n_simul=n_simul, n_harms=n_harm)
 
-def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=False, **kwargs):
+def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=False, background=None,
+                         background_error=None, **kwargs):
     '''
-    :param counts: input data
-    :param counts_err: input data error
+    :param counts: vector of input data
+    :param counts_err: vector of input data errors
     :param method: a fnction with the method to compute the quantity
     :param n_simul: number of simulations
+    ;param background vector of background values
+    ;param background_error vector of background errors
     :param kwargs: additional arguments to the function to be computed
     :return:
     '''
         
     simul_rms = []
     simul_harm = []
+    fp_back = background
+    fp_back_error = background_error
     for i in range(n_simul):
         if use_poisson:
             fp = random.poisson(np.max( [np.ones(len(counts)), counts], axis=0))
+            if background is not None:
+                fp_back = random.poisson(np.max( [np.ones(len(background)), background], axis=0))
+                fp_back_error = np.sqrt(fp_back)
         else:
             fp = random.normal(counts, np.max( [np.ones(len(counts_err)), counts_err], axis=0))
+            if background is not None and background_error is not None:
+                fp_back = random.normal(background, np.max( [np.ones(len(background_error)), background_error], axis=0))
         if 'verbose' in kwargs and kwargs['verbose']:
-            x,y = method(fp, counts_err, **kwargs)
+            x,y = method(fp, counts_err, background=fp_back, background_error=fp_back_error, **kwargs)
             simul_rms.append(x)
             simul_harm.append(y)
         else:
@@ -1520,7 +1587,8 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
     else:
         return np.std(simul_rms)
 
-def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label=''):
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label='', 
+                        background=None, background_error=None):
     '''
     Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
     :param x: pulse profile
@@ -1531,6 +1599,8 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     :param plot: plot the pulse profile
     :param lavel: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
     ;parma verbose (bool): if true it returns both pulsed_frac, n_harm, if false just the pulsed_frac
+    ;param background the vector of the background
+    ;param backgroun_error the uncertainty vector of the background
     :return: pulsed fraction (float)
     '''
     # import scipy.stats.chisquare as chi2
@@ -1565,6 +1635,10 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     logger.debug("Used %d harmonics for pulse description" % n_harm)
     
     a = np.absolute(fft) / n
+
+    if background is not None and background_error is not None:
+        a[0] = subtract_background(a[0], background,background_error)
+    
     pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
 
     if plot:
@@ -1582,13 +1656,15 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     else:
         return pulsed_frac
 
-def pf_rms_counts(x,dx):
+def pf_rms_counts(x,dx, background=None, background_error=None):
     '''
     param x : pulse profile
     param dx: error on pulse profile
     return: pf_counts
     '''
     avg_cts=np.mean(x)
+    if background is not None and background_error is not None:
+        avg_cts = subtract_background(avg_cts, background, background_error)
     dev = (np.array(x)-avg_cts)**2
     devi = np.sum(dev-np.array(dx)**2)
     pf_rms_cts = (1./ avg_cts) * np.sqrt( devi/len(x) )
