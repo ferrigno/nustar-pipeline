@@ -864,6 +864,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     """   
 
     a0 = np.mean(counts)
+
     N = np.size(counts)
     K = n_harm
     if n_harm <= 0:
@@ -924,8 +925,11 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     differenza = sigma_a[0:max_harm] ** 2 + sigma_b[0:max_harm] ** 2
     bla = somma - differenza
     # print('diff: ',differenza)
+    logger.debug('Pre background average %f' % a0)
     if background is not None and background_error is not None:
         a0 = subtract_background(a0, background, background_error)
+    logger.debug('Post background average %f' % a0)
+
     PF_rms = np.sqrt(2 * sum(bla)) / a0
 
     if plot:
@@ -1663,10 +1667,10 @@ def pf_rms_counts(x,dx, background=None, background_error=None):
     return: pf_counts
     '''
     avg_cts=np.mean(x)
-    if background is not None and background_error is not None:
-        avg_cts = subtract_background(avg_cts, background, background_error)
     dev = (np.array(x)-avg_cts)**2
     devi = np.sum(dev-np.array(dx)**2)
+    if background is not None and background_error is not None:
+        avg_cts = subtract_background(avg_cts, background, background_error)
     pf_rms_cts = (1./ avg_cts) * np.sqrt( devi/len(x) )
     return pf_rms_cts
 
