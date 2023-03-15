@@ -22,11 +22,8 @@ def log_subprocess_output(pipe):
 
 #original
 #shell_cmd = os.environ['HOME'] + '/Soft/timingsuite/dist/Debug/GNU-MacOSX/timingsuite <timing_cmd.txt'
-#shell_cmd = 'timingsuite <timing_cmd.txt'
-if os.environ['HOME'] != '/home/users/f/ferrigno':
-    shell_cmd = os.environ['TIMINGSUITE'] + '<timing_cmd.txt'
-else:
-    shell_cmd = 'timingsuite <timing_cmd.txt'
+shell_cmd = 'timingsuite <timing_cmd.txt'
+
 
 
 
