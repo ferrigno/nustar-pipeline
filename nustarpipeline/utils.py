@@ -20,9 +20,12 @@ def log_subprocess_output(pipe):
     for line in iter(pipe.readline, b''): # b'\n'-separated lines
         logging.info(line.decode()[0:-1])
 
+#original
 #shell_cmd = os.environ['HOME'] + '/Soft/timingsuite/dist/Debug/GNU-MacOSX/timingsuite <timing_cmd.txt'
-shell_cmd = 'timingsuite <timing_cmd.txt'
-
+#shell_cmd = 'timingsuite <timing_cmd.txt'
+#inserted by Elena:
+#bisogna creare in locale una variabile di ambiente relativa a timingsuite
+shell_cmd = os.environ['TIMINGSUITE'] + '<timing_cmd.txt'
 
 def run(cmd=shell_cmd):
     logger.info("------------------------------------------------------------------------------------------------\n")
