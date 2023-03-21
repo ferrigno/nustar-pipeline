@@ -852,7 +852,7 @@ def pulsed_fraction_area(c, dc, background=None, background_error=None):
     a0 = 0
     if background is not None and background_error is not None:
         a0 = subtract_background(a0, background,background_error)
-    return np.sum((c-a0)-(np.min(c)-a0))/np.sum(c-a0)
+    return np.sum((c - a0 ) - (np.min(c - a0) ) ) / np.sum( c-a0 )
 
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None, background_error=None, plot=False, label='', verbose=False):
     
