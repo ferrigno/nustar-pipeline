@@ -846,7 +846,7 @@ def pulsed_fraction_area(c, dc, background=None, background_error=None):
         dc (numpy array): the pulse profile uncertainty [used for error computation]
 
     Returns:
-       numpy float: the pulsed fraction
+       numpy float: the pulsed fraction!
     """
     logger.debug('remember PF is a factor  of about 1.4 the other PFs')
     a0 = 0
