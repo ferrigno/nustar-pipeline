@@ -978,7 +978,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     PF_rms = np.sqrt(2 * sum(bla)) / a0
 
 
-    col = cm.viridis(np.linspace(0, 1,int(max_harm)+1))
+    col = cm.viridis(np.linspace(0, 1,int(500)))
     if plot:
         import matplotlib.pyplot as plt
         f = np.linspace(0, 1, int(N))
@@ -986,7 +986,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
             plt.errorbar(f, counts, yerr=counts_err, fmt='.',color=col[n_harm])
             plt.plot(f, counts, linestyle='--', color=col[n_harm])
         else:
-            plt.plot(np.arange(1,K+1), cumulative_sum - m4, label='data %s' % label)
+            plt.plot(np.arange(1,K+1), cumulative_sum - m4, color = col[max_harm])
         #plt.text(0.4,120,str(n_harm)+'  harmonics',color = col[n_harm])
         plt.xlabel('Phase')
         plt.ylabel('Counts')
