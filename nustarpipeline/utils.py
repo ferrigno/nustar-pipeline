@@ -1070,11 +1070,11 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
             dpulsed_frac[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms, n_harm=3)
         else:
         #RMS with adaptive n_harm
-            # print(e_min[i], e_max[i])
+            ## print(e_min[i], e_max[i])
             pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=8, plot=False)
             dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=0.1, n_harm_min=2, 
                                                          n_harm_max=8, verbose=False,  n_simul=300)
-        
+            #
     if output_file is not None:
         with open(output_file, 'w') as ff:
             ff.write("Energy Energy_error Pulsed_fraction Pulsed_fraction_Error\n")
