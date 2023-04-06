@@ -522,9 +522,6 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, use_counts=False
     else:
         exposureA = np.ones(ptA.shape)
     ff.close()
-    if use_counts:
-        ptA *= exposureA
-        dptA *= exposureA
 
     ff = pf.open(fname_bck, 'readonly')
     t_minAb = ff[1].data[key1]
@@ -538,30 +535,32 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, use_counts=False
     ff.close()
 
     if use_counts:
+        ptA *= exposureA
+        dptA *= exposureA
         ptbA *= exposure_bA
         dptbA *= exposure_bA
-    
-        if background_difference_limit < 0:
-            t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
-                pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
-            if subtract_background:
-                ptA -= ptbA
-                dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
-                logger.info('Subtracted the background, possibly padded with zeros')
-            else:
-                logger.info("Not subtracting the background")
-        elif background_difference_limit > 0:
-            if np.abs(len(t_minA) - len(t_minAb)) < background_difference_limit and subtract_background:
-                indA, indAb = get_ind_combine(t_minA, t_minAb)
-                t_minA = t_minA[indA]
-                t_maxA = t_maxA[indA]
 
-                ptA = ptA[indA, :] - ptbA[indAb, :]
-                dptA = np.sqrt(dptA[indA, :] ** 2 + dptbA[indAb, :] ** 2)
-                logger.info('Subtracted the background')
-            else:
-                logger.info('We do not subtract the background: difference in matrix dimension is %d and subtract_backgroun is %b' %
-                            (np.abs(len(t_minA) - len(t_minAb)), subtract_background))
+    if background_difference_limit < 0:
+        t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
+            pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
+        if subtract_background:
+            ptA -= ptbA
+            dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
+            logger.info('Subtracted the background, possibly padded with zeros')
+        else:
+            logger.info("Not subtracting the background")
+    elif background_difference_limit > 0:
+        if np.abs(len(t_minA) - len(t_minAb)) < background_difference_limit and subtract_background:
+            indA, indAb = get_ind_combine(t_minA, t_minAb)
+            t_minA = t_minA[indA]
+            t_maxA = t_maxA[indA]
+
+            ptA = ptA[indA, :] - ptbA[indAb, :]
+            dptA = np.sqrt(dptA[indA, :] ** 2 + dptbA[indAb, :] ** 2)
+            logger.info('Subtracted the background')
+        else:
+            logger.info('We do not subtract the background: difference in matrix dimension is %d and subtract_backgroun is %b' %
+                        (np.abs(len(t_minA) - len(t_minAb)), subtract_background))
 
 
     return t_minA, t_maxA, ptA, dptA, ptbA, dptbA
@@ -611,6 +610,8 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
 
     logger.info('Matrix for unit A has size %d x %d ' % (ptA.shape[0], ptA.shape[1]))
     logger.info('Matrix for unit B has size %d x %d ' % (ptB.shape[0], ptB.shape[1]))
+    logger.info('Background Matrix for unit A has size %d x %d ' % (ptbA.shape[0], ptbA.shape[1]))
+    logger.info('Background Matrix for unit B has size %d x %d ' % (ptbB.shape[0], ptbB.shape[1]))
     logger.info('The combined matrix has size %d x %d' % (pp.shape[0], pp.shape[1]))
 
     return t_min, t_max, pp, dpp, pp_b, dpp_b
