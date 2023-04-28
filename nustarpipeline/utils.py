@@ -1085,7 +1085,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
                             pulsed_frac[i], dpulsed_frac[i]))
     return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
 
-def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, ylabel = ' ',
+def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, ylabel = 'PF',
                               stem='', poly_deg=[3, 3], title='', save_plot=True, e_threshold=0.3, 
                               division_derivative_order=2, max_n_high_lines = 2, forced_gaussian_centroids = [],
                               forced_gaussian_amplitudes = [],
@@ -1109,7 +1109,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         debug_plots (bool, optional): plot the derivative and the fits. Defaults to True.
         e1 (int, optional): lower energy to search the flex in this interval. Defaults to 10.
         e2 (int, optional): lower energy to search the flex in this interval. Defaults to 20.
-        ylabel (str) : label of the y axis. Generally 'PF', first, second for amplitude of 1st and 2nd hamonics, respectively
+        ylabel (str) : label of the y axis. Default 'PF', first, second for amplitude of 1st and 2nd hamonics, respectively
         Note that if you put e1>=e2, we will use only one interval.
         stem (str, optional): a string in fron of output plot names. Defaults to ''.
         poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3.
@@ -1356,7 +1356,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
-                    plot_final=True, ylabel = ' ', print_results=True, y_lim=[0,1.1], x_lim=[3,70]):
+                    plot_final=True, ylabel = 'PF', print_results=True, y_lim=[0,1.1], x_lim=[3,70]):
     '''
     this function will fit an input energy range of the pulse profile.
     the fitting function will be a simple polynomial + gaussian
@@ -1377,6 +1377,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     :param amplitude: array of amplitude of gaussians [[initial_value, min, max]],
                         use negative values for absorption-like
     :param plot_final: if make a final plot
+    :param ylabel: ylabel for the plot (defaults to 'PF')
     :param print_results: if results should be printed out in file
     :return:
     '''
