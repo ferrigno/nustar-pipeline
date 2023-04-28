@@ -962,8 +962,9 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
         cumulative_sum = np.zeros(K)
         for k in range(1,K):
             cumulative_sum[k] = np.sum( (a[0:k]/sigma_a[0:k])**2 + (b[0:k]/sigma_b[0:k])**2)
+        #print(cumulative_sum)
         max_harm = np.argmax(cumulative_sum - m4)+1
-        logger.debug("We stop at %d harmonics" % max_harm)
+        #print("We stop at %d harmonics" % max_harm)
     else:
         max_harm = n_harm
     somma = a[0:max_harm] ** 2 + b[0:max_harm] ** 2
@@ -1084,7 +1085,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
                             pulsed_frac[i], dpulsed_frac[i]))
     return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
 
-def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, 
+def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, ylabel = 'PF',
                               stem='', poly_deg=[3, 3], title='', save_plot=True, e_threshold=0.3, 
                               division_derivative_order=2, max_n_high_lines = 2, forced_gaussian_centroids = [],
                               forced_gaussian_amplitudes = [],
@@ -1108,6 +1109,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         debug_plots (bool, optional): plot the derivative and the fits. Defaults to True.
         e1 (int, optional): lower energy to search the flex in this interval. Defaults to 10.
         e2 (int, optional): lower energy to search the flex in this interval. Defaults to 20.
+        ylabel (str) : label of the y axis. Default 'PF', first, second for amplitude of 1st and 2nd hamonics, respectively
         Note that if you put e1>=e2, we will use only one interval.
         stem (str, optional): a string in fron of output plot names. Defaults to ''.
         poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3.
@@ -1234,7 +1236,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                         pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss, 
                                        center=center,
                                         sigma=sigma,
-                                        amplitude=amplitude,
+                                        amplitude=amplitude, ylabel = ylabel,
                                        degree_pol=poly_deg[0], plot_final=True, stem=stem+'low', y_lim=y_lim)
 
     if make_double_fit:
@@ -1301,7 +1303,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                             sigma=sigma,
                                             amplitude=amplitude,
                                         degree_pol=high_poly_deg, plot_final=True, stem=stem+'high',
-                                        y_lim=y_lim)
+                                        y_lim=y_lim,ylabel = ylabel)
     else:
         pulsed_fit_high = None
 
@@ -1329,7 +1331,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     ax1.legend(loc='upper left')
     ax1.set_xscale('log')
     ax2.set_xlabel('E (keV)')
-    ax1.set_ylabel('PF')
+    ax1.set_ylabel(ylabel)
     ax1.set_ylim(y_lim)
     #ax1.set_xlim(x_lim)
     ax1.set_title(title)
@@ -1354,7 +1356,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
-                    plot_final=True, print_results=True, y_lim=[0,1.1], x_lim=[3,70]):
+                    plot_final=True, ylabel = 'PF', print_results=True, y_lim=[0,1.1], x_lim=[3,70]):
     '''
     this function will fit an input energy range of the pulse profile.
     the fitting function will be a simple polynomial + gaussian
@@ -1375,6 +1377,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     :param amplitude: array of amplitude of gaussians [[initial_value, min, max]],
                         use negative values for absorption-like
     :param plot_final: if make a final plot
+    :param ylabel: ylabel for the plot (defaults to 'PF')
     :param print_results: if results should be printed out in file
     :return:
     '''
@@ -1424,7 +1427,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         axes[0].plot(en, out.best_fit, '-', label='best fit', color=col[2])
         axes[0].legend(loc='upper left')
         axes[0].set_xlabel('E [keV]')
-        axes[0].set_ylabel('PF')
+        axes[0].set_ylabel(ylabel)
         axes[0].set_ylim(y_lim)
         axes[0].set_xlim(x_lim)
         
@@ -1436,7 +1439,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         axes[1].plot(en, comps['poly_'], '--', label='Polynomial component', color=col[4])
         axes[1].legend(loc='upper left')
         axes[1].set_xlabel('E [keV]')
-        axes[1].set_ylabel('PF')
+        axes[1].set_ylabel(ylabel)
         axes[1].set_ylim(y_lim)
         axes[1].set_xlim(x_lim)
         
@@ -1466,7 +1469,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         ax1.legend(loc='upper left')
         ax1.set_xscale('log')
         ax2.set_xlabel('E (keV)')
-        ax1.set_ylabel('PF')
+        ax1.set_ylabel(ylabel)
         ax1.set_ylim(y_lim)
         ax1.set_xlim(x_lim)
         for N in range(1, n_gauss+1):
@@ -1533,8 +1536,8 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
                                 is_weighted=True, burn=hm_jump)
     if plot_corner:
         emcee_plot = corner.corner(explore.flatchain, labels=explore.var_names, show_titles=True,
-                                   plot_datapoints=True)
-        emcee_plot.savefig(stem+'_corner.png')
+                                   plot_datapoints=True,figsize = (16,16))
+        emcee_plot.savefig(stem+'_corner.pdf')
 
     highest_prob = np.argmax(explore.lnprob)
     hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
@@ -1679,14 +1682,16 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         chi2_val = np.sum(((x[ind] - y[ind]) / dx[ind]) ** 2)
         dof = max(1, n - (1 + 2 * (n_harm - 1)))
         chi2_sf = chi2.sf(chi2_val, dof)
-        # print(chi2_val, dof)
+        logger.debug(chi2_val, chi2_sf, dof, n_harm)
         # print(chi2_sf, old_chi2_sf)
         #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
         # so we stop in any case (condition chi2_sf < old_chi2_sf)
         if chi2_sf > level or (chi2_sf < old_chi2_sf and chi2_sf > level/100.):
-            logger.debug('chi2_sf = %e (level is %.2f) old_chi2_sf = %e' % (chi2_sf, level, old_chi2_sf))
+            logger.debug('chi2_sf = %e (level is %.5f) old_chi2_sf = %e' % (chi2_sf, level, old_chi2_sf))
             break
         old_chi2_sf = chi2_sf
+        if n_harm == n_harm_max:
+            logger.info('maximum number of harmonics reached')
 
     logger.debug("Used %d harmonics for pulse description" % n_harm)
     
