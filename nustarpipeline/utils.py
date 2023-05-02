@@ -1950,37 +1950,67 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         
     return err_a, err_phi
 
-def align_phases(y, nbins=20, debug=False, distance_factor=2):
+def align_phases(y, nbins=20, debug=False, distance_factor=1.5, margin=0.1, label=None):
+    """align_phases: tries to align phases by building an histogram of phases.
+    If only one peak is found, it is considered as a phae shiter only if it is 
+    - in 0-margin(0.1) phases higher than 0.1+margin are shifted by -1
+    - in (1-margin)(0.9)-1. phases lower than 0.9-margin are shifted by +1
+
+    If more than one peak in the interval 0-margin(0.1) or (1-margin)(0.9)-1.0 are found, the higher phases are
+    shifted by -1 (these peaks are often artifact of the algorithm)
+
+    Args:
+        y (numpy array): the phases to be aligned (in 0.-1.0 interval)
+        nbins (int, optional): number of bins of the histogram to be built. Defaults to 20.
+        debug (bool, optional): if True makes debug plots. Defaults to False.
+        distance_factor (float, optional): if peaks are closer than 1/distace_factor times the maximum span, they are 
+                                            rejected. Defaults to 1.5.
+        margin (float, optional): . Defaults to 0.1.
+        label (str, optional): a label of the debug plot (e.g. the energy). Defaults to None.
+
+    Returns:
+        numpy array: the aligned phases
+    """    
     hist,bins = np.histogram(y, bins=nbins)
     from scipy.signal import find_peaks
-    peaks, _ = find_peaks(np.concatenate(([np.min(hist)],hist, [np.min(hist)])), distance=nbins/distance_factor)#, prominence=(0.5))
+    peaks, properties = find_peaks(np.concatenate(([np.min(hist)],hist, [np.min(hist)])), 
+                          distance=nbins/distance_factor, prominence=0)
     peaks-=1
     if(debug):
-        plt.figure()
-        plt.hist(y, bins=nbins)
-
-        print(hist)
-        print(bins)
-        print(peaks)
+        fig, ax = plt.subplots()
+        ax.bar(bins[:-1], hist, width=np.diff(bins), edgecolor="blue", align="edge")
+        for ppp in peaks:
+            ax.axvline(bins[ppp+1], color='red')
+        if label is not None:
+            ax.set_title(label)
+            
+    logger.debug(label)
+    logger.debug(hist)
+    logger.debug(bins)
+    logger.debug('Peaks', peaks)
+    logger.debug(properties['prominences'])
         
     if (len(peaks) == 2):
         ind_division = int((peaks[0]+peaks[1])/2)
-        if (peaks[0] > 0.25*nbins and peaks[0] < 0.75*nbins ) or (peaks[1] > 0.25*nbins and peaks[1] < 0.75*nbins ):
-            
+        if (peaks[0] > margin*nbins and peaks[0] < (1.-margin)*nbins ) or \
+        (peaks[1] > margin*nbins and peaks[1] < (1.-margin)*nbins ) or \
+        np.fabs(bins[peaks[1]] - bins[peaks[0]]) < 0.5:
             logger.debug("No phase shift for two peaks")
+            
         else:
             phase_division = bins[ind_division]
+            logger.debug(margin*nbins, (1-margin)*nbins)
             logger.debug("two peaks, phase_Division %f" % phase_division)
             y[y>phase_division]-=1.
     elif len(peaks) == 1:
-        if peaks[0] < nbins/4:
-            phase_division = bins[int(0.75*nbins)]
-            logger.debug("Phase_division" ,phase_division)
+        if peaks[0] < margin*nbins:
+            phase_division = bins[int((0.9-margin)*nbins)]
+            logger.debug("Phase_division minus %f"  % phase_division)
             logger.debug(np.sum(y>phase_division))
             y[y>phase_division]-=1
-        if peaks[0]>0.75*nbins:
-            phase_division = bins[int(0.25*nbins)]
-            logger.debug("Phase_division" ,phase_division)
+        if peaks[0]>(1-margin)*nbins:
+            phase_division = bins[int((0.1+margin)*nbins)]
+            logger.debug("Phase_division plus %f " % phase_division)
             logger.debug(np.sum(y>phase_division))
             y[y<phase_division]+=1
             
@@ -2088,11 +2118,11 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
                 t_90 = Time(orbit[kk], format='jd')
                 # The orbit file contains the longitude of periastron or the lower conjunction
                 if float(orbit['Eccentricity']) >= 0.:
-                    logger.debug('Special eccentricity')
+                    print('Special eccentricity')
                     ff.write('%f\n' % (t_90.mjd + (float(orbit['periastron']) - 90.)/360. *\
                                        float(orbit['Orbital Period'])))
                 else:
-                    logger.debug('Non Special eccentricity')
+                    print('Non Special eccentricity')
                     ff.write('%f\n' % (t_90.mjd - 0.25 * float(orbit['Orbital Period'])))
             else:
                 ff.write(orbit[kk] + '\n')
@@ -2111,6 +2141,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     Returns:
         numpy arrays: lag, correlation
     """
+    
     from lmfit.models import PolynomialModel, GaussianModel
     poly_mod = PolynomialModel(prefix='poly_', degree=0)
     gauss = GaussianModel(prefix='g'  + '_')
@@ -2129,16 +2160,21 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
         corr = np.correlate(np.tile(x, 2), y) / len(x)
 
         i_max = np.argmax(corr)
-
-        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
-            to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit]
-        elif i_max - n_to_fit < 0:
-            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[0:i_max+n_to_fit]])
-        else:
-            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)]])
-            
         
-        x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit, dtype=float) 
+        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
+            to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit+1]
+        elif i_max - n_to_fit < 0:
+            logger.debug('First')
+            to_fit = np.concatenate([corr[i_max-n_to_fit-1:-1], corr[0:i_max+n_to_fit+1]])
+        else:
+            logger.debug('Last !')
+            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)+1]])
+        logger.debug("Check vector %f %f " %( corr[0], corr[-1]) )
+        
+        x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit+1, dtype=float)
+        
+        #for aa,bb in zip(x_to_fit, to_fit):
+        #    print(aa,bb)
         
         pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
         mod = poly_mod
@@ -2158,16 +2194,23 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
             import matplotlib.pyplot as plt
             plt.figure()
             plt.subplot(1, 2, 1)
-            plt.plot(corr)
+            plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
+            plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1],100),
+                                 out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
+                                 , label='X-corr fit', color='orange')
+            
             plt.title('correlation')
             plt.axvline(lag[-1])
             plt.axhline(correlation[-1])
             plt.subplot(1, 2, 2)
-            plt.plot(x, label='Pulse')
-            plt.plot(y, linestyle='--', label='Average')
+            plt.plot(x, label='Pulse', color='blue')
+            plt.plot(y, linestyle='--', label='Average', color='orange')
+            plt.title('Pulse and average')
+            plt.legend()
+            
 
     lag = np.array(lag) / n_pulse
-    lag[lag > 0.5] -= 1.
+
     return lag, np.array(correlation)
 
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100, 
@@ -2204,14 +2247,37 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         else:
             fake_pp = random.normal(pp, dpp)
 
-        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit)
+        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit)#, plot=debug_plot)
     
-    lag_errors = np.std(align_phases(fake_lags), 0)
+    for i in range(fake_lags.shape[1]):
+        fake_lags[:,i] = align_phases(fake_lags[:,i], debug=debug_plot, label='%.1f kev' % (ee_pulsed[i]))
+        
+    
+    lag_errors = np.std(fake_lags, 0)
+    lag_checks = np.mean(fake_lags, 0)
     correlation_errors = np.std(fake_corrs, 0)
+    
+    lags[lags>0.5] -= 1.0
+    lag_checks[lag_checks>0.5] -= 1.0
+    
+    lags[lags<-0.5] += 1.0
+    lag_checks[lag_checks<-0.5] += 1.0
+    
+    if debug_plot:
+        for i in range(fake_lags.shape[1]):
+            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6, 8))
+            ax1.hist(fake_lags[:,i], bins=int(n_simul/5))
+            ax1.set_xlabel('Lags')
+            ax1.set_title('%.1f keV' % ee_pulsed[i])
+            ax2.hist(fake_corrs[:,i], bins=int(n_simul/5))
+            ax1.set_ylabel('Correlations')
+        
 
     if stem is not None:
         if len(ee_pulsed) != len(lags):
-            raise ValueError('You should provide energy vetcors with size %d to plot' % len(lags))
+            
+            raise ValueError('You should provide energy vetcors with size %d to plot, but was %d' % \
+                             (len(lags), len(ee_pulsed)))
         
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6, 8), sharex=True, gridspec_kw={'height_ratios': [1, 1],
                                                                               'hspace': 0.0})
@@ -2219,6 +2285,8 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         ax1.set_title(title)
         ax1.set_ylabel('Correlation')
         ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='x', linestyle='')
+        if debug_plot:
+            ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
         ax2.set_ylabel('Lag (phase units)')
         ax2.set_xlabel('Energy [keV]')
         ax2.set_xscale('log')
