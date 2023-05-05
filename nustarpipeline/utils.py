@@ -895,81 +895,90 @@ def pulsed_fraction_area(c, dc, background=None, background_error=None):
         a0 = subtract_background(a0, background,background_error)
     return np.sum((c - a0 ) - (np.min(c - a0) ) ) / np.sum( c-a0 )
 
-def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None, background_error=None, plot=False, label='', verbose=False):
+def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
+    """auxiliary function for Pf method by Archibald 2014 (and others)
+
+    Args:
+        counts (numpy array): the pulse profile
+        counts_err (numpy array): the pulse profile uncertainties
+        K (int): number of harmonics
+
+    Returns:
+        a, b, sigma_a, sigma_b (numpy arrays): these vectors
+    """    
+    N = np.size(counts)
+    A = np.zeros(K)
+    B = np.zeros(K)
+    a = np.zeros(K)
+    b = np.zeros(K)
+    sigma_a = np.zeros(K)
+    sigma_b = np.zeros(K)
     
-    """pulsed fractio computation from fixed number of harmonics
+    for k in range(K):
+        
+        argsinus = (2 * np.pi * (k + 1) * np.arange(1,N+1, dtype=float)) / N
+        
+        L = counts * np.cos(argsinus)
+        
+        M = counts * np.sin(argsinus)
+        
+        P = counts_err ** 2 * np.cos(argsinus) ** 2
+        O = counts_err ** 2 * np.sin(argsinus) ** 2
+        #
+        A[k] = np.sum(L)
+        
+        B[k] = np.sum(M)
+        
+        SIGMA_A = np.sum(P)
+        SIGMA_B = np.sum(O)
+        #
+        a[k] = A[k] / N
+        
+        b[k] = B[k] / N
+        sigma_a[k] =  SIGMA_A / N**2
+        sigma_b[k] =  SIGMA_B / N**2
+
+    return a, b, sigma_a, sigma_b
+
+def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None, background_error=None, plot=False, label='', verbose=False,
+                                 statistics='cstat', level=0.1):
+    
+    """pulsed fractio computation
         following Archibald et al (2014) that uses de Jager et al. (1986)
-        we use and optimal number of harmonics, from Archibald et al. (2014), ppendix A
     Args:
         counts (_type_): pulse profile
         counts_err (_type_): pulse profile uncertainty
         n_harm (int, optional): number of used harmonics. If <=0, it determines the optimal number. default -1
+        :param level: minimum confidence level to stop number of harmonics (default 0.1, lower values give less harmonics)
+        :param n_harm: maximum number of harmonics to use (default -1 takes the size of pulse profile)
+        :param plot: plot the pulse profile
+        :param label: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
+        ;parma verbose (bool): if true it returns both pulsed_frac, n_harm, if false just the pulsed_frac
+        ;param background the vector of the background
+        ;param backgroun_error the uncertainty vector of the background        
+        statistics (str, optional) : the method to compute the optimal number of harmonics (chi2, cstat, archibald) de cstat, see the function get_n_harm
+
 
     Returns:
         numppy double: pulsed fraction
     """
     from matplotlib import cm
+
     a0 = np.mean(counts)
-
     N = np.size(counts)
-    K = n_harm
+ 
     if n_harm <= 0:
+        K = get_n_harm(counts, counts_err, n_harm_min=2, n_harm_max=-1, statistics=statistics, level=level)
+    elif n_harm > N/2:
         K = int(N/2)
-
-    A = np.zeros(K)
-    B = np.zeros(K)
-
-    a = np.zeros(K)
-    b = np.zeros(K)
-    sigma_a = np.zeros(K)
-    sigma_b = np.zeros(K)
-
-    k = 0
-    while k < K:
-        L = np.zeros(N)
-        M = np.zeros(N)
-        P = np.zeros(N)
-        O = np.zeros(N)
-        # print('K=',k+1)
-        for i in range(0, N):
-            # print('aaaah: ',k,i)
-            argsinus = (2 * np.pi * (k + 1) * (i + 1)) / N
-            # print('argsin di '+str(k+1),' '+str(i+1)+' :',argsinus)
-            L[i] = counts[i] * np.cos(argsinus)
-            # print(L)
-            # print('L: ',L[i])
-            M[i] = counts[i] * np.sin(argsinus)
-            # print('M: ',M[i])
-            P[i] = counts_err[i] ** 2 * np.cos(argsinus) ** 2
-            O[i] = counts_err[i] ** 2 * np.sin(argsinus) ** 2
-            #
-        A[k] = np.sum(L)
-        # print('A:',A[k])
-        B[k] = np.sum(M)
-        # print('B: ',B)
-        SIGMA_A = np.sum(P)
-        SIGMA_B = np.sum(O)
-        #
-        a[k] = (1. / N) * A[k]
-        # print(a[k])
-        b[k] = (1. / N) * B[k]
-        sigma_a[k] = (1. / (N ** 2)) * SIGMA_A
-        sigma_b[k] = (1. / (N ** 2)) * SIGMA_B
-        k = k + 1
-
-    if n_harm <=0:
-        m4 = 4*np.arange(1,K+1)
-        cumulative_sum = np.zeros(K)
-        for k in range(1,K):
-            cumulative_sum[k] = np.sum( (a[0:k]/sigma_a[0:k])**2 + (b[0:k]/sigma_b[0:k])**2)
-        #print(cumulative_sum)
-        max_harm = np.argmax(cumulative_sum - m4)+1
-        #print("We stop at %d harmonics" % max_harm)
     else:
-        max_harm = n_harm
-    somma = a[0:max_harm] ** 2 + b[0:max_harm] ** 2
+        K = n_harm
+   
+    a, b, sigma_a, sigma_b = compute_a_b_sigma_a_sigma_b(counts, counts_err, K)
+
+    somma = a[0:K] ** 2 + b[0:K] ** 2
     # print(somma)
-    differenza = sigma_a[0:max_harm] ** 2 + sigma_b[0:max_harm] ** 2
+    differenza = sigma_a[0:K] ** 2 + sigma_b[0:K] ** 2
     bla = somma - differenza
     # print('diff: ',differenza)
     logger.debug('Pre background average %f' % a0)
@@ -984,12 +993,10 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     if plot:
         import matplotlib.pyplot as plt
         f = np.linspace(0, 1, int(N))
-        if n_harm > 1:
-            plt.errorbar(f, counts, yerr=counts_err, fmt='.',color=col[n_harm])
-            plt.plot(f, counts, linestyle='--', color=col[n_harm])
-        else:
-            plt.plot(np.arange(1,K+1), cumulative_sum - m4, color = col[max_harm])
-        #plt.text(0.4,120,str(n_harm)+'  harmonics',color = col[n_harm])
+        
+        plt.errorbar(f, counts, yerr=counts_err, fmt='.',color=col[K])
+        plt.plot(f, counts, linestyle='--', color=col[K])
+        #plt.text(0.4,120,str(K)+'  harmonics',color = col[K])
         plt.xlabel('Phase')
         plt.ylabel('Counts')
         #plt.legend()
@@ -997,7 +1004,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
             plt.savefig('rms_%s.pdf' % label)
 
     if verbose:
-        return PF_rms, max_harm
+        return PF_rms, K
     else:
         return PF_rms
 
@@ -1028,7 +1035,7 @@ def subtract_background(a0, background, background_error):
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, force_recompute=False):
     """ thi functions is made to be a wrapper of different 
-    methods to compute the pulsed fraction
+    methods to compute the pulsed fraction (it is incomplete)
 
     Args:
         e_min (_type_): _description_
@@ -1645,32 +1652,47 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
     else:
         return np.std(simul_rms)
 
-def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label='', 
-                        background=None, background_error=None):
-    '''
-    Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
-    :param x: pulse profile
-    :param dx: pulse profile uncertainty
-    :param level: confidence level for chi^2 test to stop number of harmonics (default 0.1)
-    :param n_harm_min: minimum number of harmonics to use (default 2)
-    :param n_harm_max: maximum number of harmonics to use (default -1 takes the size of pulse profile)
-    :param plot: plot the pulse profile
-    :param lavel: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
-    ;parma verbose (bool): if true it returns both pulsed_frac, n_harm, if false just the pulsed_frac
-    ;param background the vector of the background
-    ;param backgroun_error the uncertainty vector of the background
-    :return: pulsed fraction (float)
-    '''
-    # import scipy.stats.chisquare as chi2
-    from scipy.stats import chi2
-    from matplotlib import cm
-    n = len(x)
+def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='cstat'):
+    """This returns the number of harmonics necessary to describe the signal in x with uncertainty dx
+    at minimal Significance level (=1- confidence level) (note that for lower values, you get lower harmonics)
+    Available statistics are: cstat, chi2, archibald.
+    cstat is based on Kaastra et al (2017) https://doi.org/10.1051/0004-6361/201629319
+    chi2 is a standard implementation
+    archibald is from Archibald et al. (2014), appendix A (inaccurate !)
 
+    Args:
+        x (numpy array): signal
+        dx (numpy array): signal uncertainty, necesssary only for chi2
+        level (float, optional): minimum confidence . Defaults to 0.1.
+        n_harm_min (int, optional): minimum number of harmonics. Defaults to 2.
+        n_harm_max (int, optional): maximum number of harmonics. Defaults to -1.
+        statistics (str, optional): methods, see above. Defaults to 'cstat'.
+
+    Returns:
+        int: number of necessary harmonics
+    """
+
+    if statistics == 'chi2' and dx is None:
+        raise Exception('For chi2 statistics, you need to provide uncertaintis')
+    
+    from scipy.stats import chi2
+    from scipy.stats import norm
+    import cashstatistic as cstat
+    
+    # Quantile (the cumulative probability)
+    q = 1 - (level / 2 )
+    # Critical z-score, calculated using the percent-point function (aka the
+    # quantile function) of the normal distribution
+    z_star = norm.ppf(q)
+    n = len(x)
     if n_harm_max < n_harm_min or n_harm_max+1 > n/2:
+        logger.debug('n_harm max = %d' % n_harm_max)
         n_harm_max = n / 2 - 1
 
+    n = len(x)
     fft = np.fft.fft(x)
     old_chi2_sf = -1.0
+    old_cstat = 1e10
     for n_harm in range(int(n_harm_min), int(n_harm_max)+1):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
@@ -1679,24 +1701,72 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         #Necessary to avoid infinite for zero uncertaity
         ind = dx > 0
         #print(ind)
-        chi2_val = np.sum(((x[ind] - y[ind]) / dx[ind]) ** 2)
-        dof = max(1, n - (1 + 2 * (n_harm - 1)))
-        chi2_sf = chi2.sf(chi2_val, dof)
-        logger.debug(chi2_val, chi2_sf, dof, n_harm)
-        # print(chi2_sf, old_chi2_sf)
-        #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
-        # so we stop in any case (condition chi2_sf < old_chi2_sf)
-        if chi2_sf > level or (chi2_sf < old_chi2_sf and chi2_sf > level/100.):
-            logger.debug('chi2_sf = %e (level is %.5f) old_chi2_sf = %e' % (chi2_sf, level, old_chi2_sf))
-            break
-        old_chi2_sf = chi2_sf
-        if n_harm == n_harm_max:
-            logger.info('maximum number of harmonics reached')
+        if statistics == 'chi2':
+            chi2_val = np.sum(((x[ind] - y[ind]) / dx[ind]) ** 2)
+            dof = max(1, n - (1 + 2 * (n_harm - 1)))
+            chi2_sf = chi2.sf(chi2_val, dof)
+            logger.debug('%d %f %d %f %f' % (n_harm, chi2_val, dof,  chi2_sf, old_chi2_sf))
+            
+            #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
+            # so we stop in any case (condition chi2_sf < old_chi2_sf)
+            if chi2_sf > level or (chi2_sf < old_chi2_sf and chi2_sf > level/100.):
+                logger.debug('chi2_sf = %e (level is %.5f) old_chi2_sf = %e' % (chi2_sf, level, old_chi2_sf))
+                break
+            old_chi2_sf = chi2_sf
+            if n_harm == n_harm_max:
+                logger.debug('maximum number of harmonics reached')
+        elif statistics=='cstat':
+            cstat_val = cstat.cash_mod(y,x).sum()
+            c_e, c_v = cstat.cash_mod_expectations(y)
+            tmp1 = np.sum(c_e)
+            tmp2 = z_star * np.sqrt(np.sum(c_v))
+            logger.debug("%d %e %e %e" %(n_harm, cstat_val, tmp1, tmp2 ))
+            if  cstat_val < tmp1 + tmp2 or cstat_val > old_cstat: #cstat_val > tmp1 - tmp2 and
+                logger.debug('cstat = %e (expected is %e +/- %e) old_chi2_sf = %e' % (cstat_val, tmp1, tmp2, old_cstat))
+                break
+            old_cstat = cstat_val
+            if n_harm == n_harm_max:
+                logger.debug('maximum number of harmonics reached')
+        elif statistics == 'archibald':
+            a,b,sigma_a,sigma_b = compute_a_b_sigma_a_sigma_b(x, dx, int(n_harm_max))
+            m4 = 4*np.arange(1,n_harm_max+1)
+            cumulative_sum = np.zeros(int(n_harm_max))
+            for k in range(1,int(n_harm_max)):
+                cumulative_sum[k] = np.sum( (a[0:k]/sigma_a[0:k])**2 + (b[0:k]/sigma_b[0:k])**2)
+            #print(cumulative_sum)
+            n_harm = np.argmax(cumulative_sum - m4) + 1
+            #print("We stop at %d harmonics" % max_harm)
+        else:
+            raise Exception('Statistics %s is not implemented' % statistics)
 
     logger.debug("Used %d harmonics for pulse description" % n_harm)
-    
-    a = np.absolute(fft) / n
 
+    return n_harm
+
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label='', 
+                        background=None, background_error=None, statistics='cstat'):
+    '''
+    Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
+    :param x: pulse profile
+    :param dx: pulse profile uncertainty
+    :param level: minimum confidence level to stop number of harmonics (default 0.1, lower values give less harmonics)
+    :param n_harm_min: minimum number of harmonics to use (default 2)
+    :param n_harm_max: maximum number of harmonics to use (default -1 takes the size of pulse profile)
+    :param plot: plot the pulse profile
+    :param lavel: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
+    ;parma verbose (bool): if true it returns both pulsed_frac, n_harm, if false just the pulsed_frac
+    ;param background the vector of the background
+    ;param backgroun_error the uncertainty vector of the background
+    ;param statistics : the method to compute the optimal number of harmonics (chi2, cstat, archibald) de cstat, see the function get_n_harm
+    :return: pulsed fraction (float)
+    '''
+    # import scipy.stats.chisquare as chi2
+    
+    from matplotlib import cm
+    n = len(x)
+    n_harm = get_n_harm(x, dx, level=level, n_harm_min=n_harm_min, n_harm_max=n_harm_max, statistics=statistics)
+    fft = np.fft.fft(x)
+    a = np.absolute(fft) / n
     if background is not None and background_error is not None:
         a[0] = subtract_background(a[0], background,background_error)
     
@@ -1749,7 +1819,6 @@ import matplotlib.cm
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
                          sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None):
     '''
-
     :param ee: y-scale (time or energy)
     :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
     :param kind: * 'E' energy phase
