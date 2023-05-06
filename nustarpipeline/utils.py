@@ -1627,9 +1627,9 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
     fp_back_error = background_error
     for i in range(n_simul):
         if use_poisson:
-            fp = random.poisson(np.max( [np.ones(len(counts)), counts], axis=0))
+            fp = random.poisson(np.max( [np.ones(len(counts))*counts.mean(), counts], axis=0))
             if background is not None:
-                fp_back = random.poisson(np.max( [np.ones(len(background)), background], axis=0))
+                fp_back = random.poisson(np.max( [np.ones(len(background))*background.mean(), background], axis=0))
                 fp_back_error = np.sqrt(fp_back)
         else:
             fp = random.normal(counts, np.max( [np.ones(len(counts_err)), counts_err], axis=0))
@@ -1771,13 +1771,18 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
         a[0] = subtract_background(a[0], background,background_error)
     
     pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
-    col = cm.viridis(np.linspace(0, 1,int(n_harm_max)+1))
+    col = cm.viridis(np.linspace(0, 1,int(n_harm)+1))
     if plot:
         import matplotlib.pyplot as plt
         f = np.linspace(0, 1, n)
         #plt.errorbar(f, x, yerr=dx, fmt='.', label='data %s' % label, color = col[n_harm])
         #plt.plot(f, y, label='%d harmonics' % n_harm, linestyle='--', color = col[n_harm])
         plt.errorbar(f, x, yerr=dx, fmt='.', color=col[n_harm])
+        fft = np.fft.fft(x)
+        mask = np.ones(n, dtype=np.cdouble)
+        mask[n_harm:-(n_harm - 1)] = 0 + 0j
+        ifft = np.fft.ifft(fft * mask)
+        y = np.real(ifft)
         plt.plot(f, y, linestyle='--', color=col[n_harm])
         #plt.text(0.4,120,str(n_harm)+'  harmonics',color = col[n_harm])
         plt.xlabel('Phase')
