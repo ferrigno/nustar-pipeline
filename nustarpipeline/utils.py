@@ -1101,7 +1101,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
                               y_lim=[0,1], 
-                              noFe=False):
+                              noFe=False, threshold_p_value=1e-4):
     """This function implements the logics to perform a fit of the pulsed fraction.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
@@ -1122,7 +1122,8 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         ylabel (str) : label of the y axis. Default 'PF', first, second for amplitude of 1st and 2nd hamonics, respectively
         Note that if you put e1>=e2, we will use only one interval.
         stem (str, optional): a string in fron of output plot names. Defaults to ''.
-        poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3.
+        poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3. If <0, it inreases the value until a p-value of 
+                                                at least threshold_p_value is reached
         title (str, optional): title of the plots. Defaults to ''.
         save_plot (bool, optional): if plots should be saved Defaults to True.
         e_threshold (float, optional): if energies of PF minima differ in relative terms less than this values, they are reduced.
@@ -1138,6 +1139,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                                  is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
         y_lim : limits for the plotting. Defaults to [0,1]
         noFe : exclude the 6.4 keV Gaussian feature, defaults to False
+        threshold_p_value : defaults to 1e-4 it is the threshold p-value above which the polynomial degree is acceptable
     Returns:
         two fitting objects for the two ranges (the output of utils.fit_pulsed_frac). if only one is used, the second is None.
      """    
@@ -1247,7 +1249,8 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                        center=center,
                                         sigma=sigma,
                                         amplitude=amplitude, ylabel = ylabel,
-                                       degree_pol=poly_deg[0], plot_final=True, stem=stem+'low', y_lim=y_lim)
+                                       degree_pol=poly_deg[0], plot_final=True, stem=stem+'low', y_lim=y_lim,
+                                       threshold_p_value=threshold_p_value)
 
     if make_double_fit:
 
@@ -1313,7 +1316,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                             sigma=sigma,
                                             amplitude=amplitude,
                                         degree_pol=high_poly_deg, plot_final=True, stem=stem+'high',
-                                        y_lim=y_lim,ylabel = ylabel)
+                                        y_lim=y_lim,ylabel = ylabel, threshold_p_value=threshold_p_value)
     else:
         pulsed_fit_high = None
 
@@ -1366,7 +1369,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
 def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
                     sigma=[], amplitude=[],
-                    plot_final=True, ylabel = 'PF', print_results=True, y_lim=[0,1.1], x_lim=[3,70]):
+                    plot_final=True, ylabel = 'PF', print_results=True, y_lim=[0,1.1], x_lim=[3,70], threshold_p_value=1e-4):
     '''
     this function will fit an input energy range of the pulse profile.
     the fitting function will be a simple polynomial + gaussian
@@ -1380,7 +1383,8 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     :param pf: pulsed fraction
     :param dpf: pulsed fractio uncertainty
     :param stem: output prefix
-    :param degree_pol: degree of the polynomial to fit
+    :param degree_pol: degree of the polynomial to fit. If <0, it inreases the value until a p-value of 
+                                                at least threshold_p_value is reached
     :param n_gauss: number of gaussian lines
     :param center: array of centers of gaussians [[initial_value, min, max]]
     :param sigma: array of sigmas of gaussians [[initial_value, min, max]]
@@ -1389,10 +1393,12 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     :param plot_final: if make a final plot
     :param ylabel: ylabel for the plot (defaults to 'PF')
     :param print_results: if results should be printed out in file
+    ;param threshold_p_value: defaults to 1e-4 is the threshold p-value to stop increasing the number of polynomials
     :return:
     '''
     from matplotlib.pyplot import cm
     from lmfit.models import PolynomialModel, GaussianModel
+    from scipy.stats import chi2
 
     if len(center) != n_gauss or len(sigma) != n_gauss or len (amplitude) != n_gauss:
         logger.error("You provided %d centers, %d sigmas, and %d amplitudes for %d gaussians" % (len(center), 
@@ -1407,24 +1413,41 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         stem = ''
         outputfile = open('fit_pf.out', 'w')
 
-    poly_mod = PolynomialModel(prefix='poly_', degree=degree_pol)
-    pars = poly_mod.guess(pf, x=en, degree=degree_pol)
-    mod = poly_mod
+    if degree_pol > 0:
+        threshold_p_value = 1e-100
+        running_degree_pol = degree_pol
+    else:
+        running_degree_pol = 1
+    
+    p_value = 0
 
-    for N in range(1, n_gauss+1):
-        logger.debug("%d" % N)
-        logger.debug("%g" % center[N - 1][0])
-        gauss = GaussianModel(prefix='g' + str(N) + '_')
-        pars.update(gauss.make_params())
-        pars['g' + str(N) + '_center'].set(value=center[N - 1][0], min=center[N - 1][1], max=center[N - 1][2])
-        pars['g' + str(N) + '_sigma'].set(sigma[N - 1][0], min=sigma[N - 1][1], max=sigma[N - 1][2])
-        pars['g' + str(N) + '_amplitude'].set(amplitude[N - 1][0], min=amplitude[N - 1][1],
-                                               max=amplitude[N - 1][2])
-        mod = mod + gauss
+    while p_value <= threshold_p_value:
+        poly_mod = PolynomialModel(prefix='poly_', degree=running_degree_pol)
+        pars = poly_mod.guess(pf, x=en, degree=running_degree_pol)
+        mod = poly_mod
 
-    #initialfit = mod.eval(pars, x=en)
+        for N in range(1, n_gauss+1):
+            logger.debug("%d" % N)
+            logger.debug("%g" % center[N - 1][0])
+            gauss = GaussianModel(prefix='g' + str(N) + '_')
+            pars.update(gauss.make_params())
+            pars['g' + str(N) + '_center'].set(value=center[N - 1][0], min=center[N - 1][1], max=center[N - 1][2])
+            pars['g' + str(N) + '_sigma'].set(sigma[N - 1][0], min=sigma[N - 1][1], max=sigma[N - 1][2])
+            pars['g' + str(N) + '_amplitude'].set(amplitude[N - 1][0], min=amplitude[N - 1][1],
+                                                max=amplitude[N - 1][2])
+            mod = mod + gauss
 
-    out = mod.fit(pf, pars, x=en, weights = 1./dpf)
+
+        
+        #initialfit = mod.eval(pars, x=en)
+
+        out = mod.fit(pf, pars, x=en, weights = 1./dpf)
+        p_value = 1 - chi2.cdf(x=out.chisqr, df = out.nfree)
+        logger.info('poly_deg %d chi2 %f dof %d p-value %f' % (running_degree_pol , out.chisqr, out.nfree, p_value))
+        running_degree_pol += 1
+        if running_degree_pol >7:
+            logger.info('Reached maximum polynomial degree')
+            break
 
     bb = (pf - out.best_fit) / dpf
 
@@ -1765,7 +1788,6 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     ;param statistics : the method to compute the optimal number of harmonics (chi2, cstat, archibald) de cstat, see the function get_n_harm
     :return: pulsed fraction (float)
     '''
-    # import scipy.stats.chisquare as chi2
     
     from matplotlib import cm
     n = len(x)
