@@ -2408,7 +2408,7 @@ def get_target_coords_extern(input_name):
 
     return c.ra.deg[0], c.dec.deg[0]
 
-def lmfit_chain_to_dict(dict_name, my_chain, high_part = True):
+def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
     """reformats the mcmc results to be used as
     pysas.dump_latex_table(dict_param, utils.mcmc_latex_dict))
     where dict_param is the output of this function
@@ -2449,11 +2449,11 @@ mcmc_latex_dict = {
     'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
     'gg1_amplitude': '$A_\\mathrm{Cyc}$',
     'gg1_center': '$E_\\mathrm{Cyc}$',
-    'gg1_sigma': '$\\sigma_\\mathrm{Cyc}$',
+    'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
     'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
     'gg2_center': '$E_\\mathrm{Cyc2}$',
-    'gg2_sigma': '$\\sigma_\\mathrm{Cyc2}$',
-    'cstat' : '$\\Chi^2_\\mathrm{red}$/d.o.f.',
+    'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
+    'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
 }
 
 
