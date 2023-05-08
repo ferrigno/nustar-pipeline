@@ -1031,6 +1031,9 @@ def subtract_background(a0, background, background_error):
             a0_out = background_level
             logger.debug('continuum level is zero')
             #raise Exception
+    else:
+        a0_out = a0
+        logger.warning('Zero background level')
     return a0_out
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, force_recompute=False):
@@ -1627,9 +1630,11 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
     fp_back_error = background_error
     for i in range(n_simul):
         if use_poisson:
-            fp = random.poisson(np.max( [np.ones(len(counts))*counts.mean(), counts], axis=0))
+            fp = random.poisson(counts)
+            if np.sum(counts==0):
+                print("WARNING: some counts are zero in simulation")
             if background is not None:
-                fp_back = random.poisson(np.max( [np.ones(len(background))*background.mean(), background], axis=0))
+                fp_back = random.poisson(np.ones(len(background))*background.mean())
                 fp_back_error = np.sqrt(fp_back)
         else:
             fp = random.normal(counts, np.max( [np.ones(len(counts_err)), counts_err], axis=0))
@@ -2380,3 +2385,54 @@ def get_target_coords_extern(input_name):
     logger.info("Coordinates for %s are RA=%.4f, Dec=%.4f" % (name, c.ra.deg[0], c.dec.deg[0]))
 
     return c.ra.deg[0], c.dec.deg[0]
+
+def lmfit_chain_to_dict(dict_name, my_chain, high_part = True):
+    """reformats the mcmc results to be used as
+    pysas.dump_latex_table(dict_param, utils.mcmc_latex_dict))
+    where dict_param is the output of this function
+
+    Args:
+        dict_name (str): name of the disctionary to be put in the table
+        my_chain (object): first output of utils.explore_fit_mcmc
+        high_part (bool, optional): this flag changes the name of gaussians from gX to ggX. Defaults to True.
+
+    Returns:
+        dict: a dictionary of parameters as expected by pysas.dump_latex_table
+    """
+    quantiles = my_chain.flatchain.quantile([0.32, 0.5, 0.68])
+    
+    out_dict = { dict_name : {} }
+    
+    for kk in quantiles.keys():
+        
+        if high_part:
+            key_name = kk.replace('g','gg')
+        else:
+            key_name = kk
+        out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
+    out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
+    return out_dict
+
+mcmc_latex_dict = {
+    'poly_c0' : '$c_0$',
+    'poly_c1' : '$c_1$',
+    'poly_c2' : '$c_2$',
+    'poly_c3' : '$c_3$',
+    'poly_c4' : '$c_4$',
+    'poly_c5' : '$c_5$',
+    'poly_c6' : '$c_6$',
+    'poly_c7' : '$c_7$',
+    'g1_amplitude': '$A_\\mathrm{Fe}$',
+    'g1_center': '$E_\\mathrm{Fe}$',
+    'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
+    'gg1_amplitude': '$A_\\mathrm{Cyc}$',
+    'gg1_center': '$E_\\mathrm{Cyc}$',
+    'gg1_sigma': '$\\sigma_\\mathrm{Cyc}$',
+    'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
+    'gg2_center': '$E_\\mathrm{Cyc2}$',
+    'gg2_sigma': '$\\sigma_\\mathrm{Cyc2}$',
+    'cstat' : '$\\Chi^2_\\mathrm{red}$/d.o.f.',
+}
+
+
+
