@@ -1106,7 +1106,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
                               y_lim=[0,1], 
-                              noFe=False, threshold_p_value=1e-4):
+                              noFe=False, threshold_p_value=5e-2):
     """This function implements the logics to perform a fit of the pulsed fraction.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
