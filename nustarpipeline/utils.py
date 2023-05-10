@@ -911,8 +911,8 @@ def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
     B = np.zeros(K)
     a = np.zeros(K)
     b = np.zeros(K)
-    sigma_a = np.zeros(K)
-    sigma_b = np.zeros(K)
+    sigma2_a = np.zeros(K)
+    sigma2_b = np.zeros(K)
     
     for k in range(K):
         
@@ -935,10 +935,10 @@ def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
         a[k] = A[k] / N
         
         b[k] = B[k] / N
-        sigma_a[k] =  SIGMA_A / N**2
-        sigma_b[k] =  SIGMA_B / N**2
+        sigma2_a[k] =  SIGMA_A / N**2
+        sigma2_b[k] =  SIGMA_B / N**2
 
-    return a, b, sigma_a, sigma_b
+    return a, b, sigma2_a, sigma2_b
 
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None, background_error=None, plot=False, label='', verbose=False,
                                  statistics='cstat', level=0.1):
@@ -974,19 +974,22 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     else:
         K = n_harm
    
-    a, b, sigma_a, sigma_b = compute_a_b_sigma_a_sigma_b(counts, counts_err, K)
+    a, b, sigma2_a, sigma2_b = compute_a_b_sigma_a_sigma_b(counts, counts_err, K)
 
     somma = a[0:K] ** 2 + b[0:K] ** 2
     # print(somma)
-    differenza = sigma_a[0:K] ** 2 + sigma_b[0:K] ** 2
+    differenza = sigma2_a[0:K] + sigma2_b[0:K]
     bla = somma - differenza
+    if np.sum(bla <0):
+        #logger.warning('Poissononian correction in pulse_fraction_from_data_rms gives a negative value, resetting it to zero ')
+        bla[bla<0] = 0 
     # print('diff: ',differenza)
     logger.debug('Pre background average %f' % a0)
     if background is not None and background_error is not None:
         a0 = subtract_background(a0, background, background_error)
     logger.debug('Post background average %f' % a0)
 
-    PF_rms = np.sqrt(2 * sum(bla)) / a0
+    PF_rms = np.sqrt( 2* sum(bla)) / a0
 
 
     col = cm.viridis(np.linspace(0, 1,int(500)))
@@ -1634,7 +1637,7 @@ def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
                                 n_simul=n_simul, n_harms=n_harm)
 
-def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=False, background=None,
+def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=True, background=None,
                          background_error=None, **kwargs):
     '''
     :param counts: vector of input data
@@ -1646,16 +1649,23 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Fa
     :param kwargs: additional arguments to the function to be computed
     :return:
     '''
-        
+
     simul_rms = []
     simul_harm = []
     fp_back = background
     fp_back_error = background_error
+
+    if use_poisson:
+        to_simulate = counts
+        if np.sum(counts==0):
+            to_simulate[counts==0] = np.min(counts[counts>0])/2.0
+            logger.warning("WARNING: some counts are zero in simulation, we use %f instead" % (np.min(counts[counts>0])/2.0) )
+            #print(counts)
+
+
     for i in range(n_simul):
         if use_poisson:
-            fp = random.poisson(counts)
-            if np.sum(counts==0):
-                print("WARNING: some counts are zero in simulation")
+            fp = random.poisson(to_simulate)
             if background is not None:
                 fp_back = random.poisson(np.ones(len(background))*background.mean())
                 fp_back_error = np.sqrt(fp_back)
@@ -1706,7 +1716,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
     from scipy.stats import chi2
     from scipy.stats import norm
     import cashstatistic as cstat
-    
+
     # Quantile (the cumulative probability)
     q = 1 - (level / 2 )
     # Critical z-score, calculated using the percent-point function (aka the
@@ -1720,7 +1730,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
     n = len(x)
     fft = np.fft.fft(x)
     old_chi2_sf = -1.0
-    old_cstat = 1e10
+    #old_cstat = 1e10
     for n_harm in range(int(n_harm_min), int(n_harm_max)+1):
         mask = np.ones(n, dtype=np.cdouble)
         mask[n_harm:-(n_harm - 1)] = 0 + 0j
@@ -1744,15 +1754,17 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
             if n_harm == n_harm_max:
                 logger.debug('maximum number of harmonics reached')
         elif statistics=='cstat':
-            cstat_val = cstat.cash_mod(y,x).sum()
-            c_e, c_v = cstat.cash_mod_expectations(y)
+            cstat_val = cstat.cash_mod(y[y>0],x[y>0]).sum()
+            c_e, c_v = cstat.cash_mod_expectations(y[y>0])
             tmp1 = np.sum(c_e)
             tmp2 = z_star * np.sqrt(np.sum(c_v))
             logger.debug("%d %e %e %e" %(n_harm, cstat_val, tmp1, tmp2 ))
-            if  cstat_val < tmp1 + tmp2 or cstat_val > old_cstat: #cstat_val > tmp1 - tmp2 and
-                logger.debug('cstat = %e (expected is %e +/- %e) old_chi2_sf = %e' % (cstat_val, tmp1, tmp2, old_cstat))
+            if  cstat_val < tmp1 + tmp2: 
+                # These conditions are harmful
+                # or cstat_val > old_cstat: #cstat_val > tmp1 - tmp2 and
+                logger.debug('cstat = %e (expected is %e +/- %e) ' % (cstat_val, tmp1, tmp2))
                 break
-            old_cstat = cstat_val
+            #old_cstat = cstat_val
             if n_harm == n_harm_max:
                 logger.debug('maximum number of harmonics reached')
         elif statistics == 'archibald':
