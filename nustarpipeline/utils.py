@@ -958,7 +958,6 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
         ;param backgroun_error the uncertainty vector of the background        
         statistics (str, optional) : the method to compute the optimal number of harmonics (chi2, cstat, archibald) de cstat, see the function get_n_harm
 
-
     Returns:
         numppy double: pulsed fraction
     """
@@ -1659,11 +1658,14 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Tr
     fp_back_error = background_error
 
     if use_poisson:
+        logger.debug('We use Poissonian statistics for simulation')
         to_simulate = counts
         if np.sum(counts==0):
             to_simulate[counts==0] = np.min(counts[counts>0])/2.0
             logger.warning("WARNING: some counts are zero in simulation, we use %f instead" % (np.min(counts[counts>0])/2.0) )
             #print(counts)
+    else:
+        logger.debug('We use Gaussian statistics for simulation')
 
 
     for i in range(n_simul):
@@ -1681,7 +1683,7 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Tr
             simul_rms.append(x)
             simul_harm.append(y)
         else:
-            simul_rms.append(method(fp, counts_err, **kwargs))
+            simul_rms.append(method(fp, counts_err, background=fp_back, background_error=fp_back_error, **kwargs))
 
     if 'plot' in kwargs and kwargs['plot']:
         fig, axes = plt.subplots(1,2)
@@ -1757,9 +1759,9 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
             if n_harm == n_harm_max:
                 logger.debug('maximum number of harmonics reached')
         elif statistics=='cstat':
-            
-            cstat_val = cstat.cash_mod(y[y>0],x[y>0]).sum()
-            c_e, c_v = cstat.cash_mod_expectations(y[y>0])
+            mask = (y>0) #& (x>=0) # the second part should never be needed
+            cstat_val = cstat.cash_mod(y[mask],x[mask]).sum()
+            c_e, c_v = cstat.cash_mod_expectations(y[mask])
             tmp1 = np.sum(c_e)
             tmp2 = z_star * np.sqrt(np.sum(c_v))
             logger.debug("%d %e %e %e" %(n_harm, cstat_val, tmp1, tmp2 ))
