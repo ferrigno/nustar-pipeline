@@ -980,16 +980,19 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     # print(somma)
     differenza = sigma2_a[0:K] + sigma2_b[0:K]
     bla = somma - differenza
-    if np.sum(bla <0):
-        #logger.warning('Poissononian correction in pulse_fraction_from_data_rms gives a negative value, resetting it to zero ')
-        bla[bla<0] = 0 
+
     # print('diff: ',differenza)
     logger.debug('Pre background average %f' % a0)
     if background is not None and background_error is not None:
         a0 = subtract_background(a0, background, background_error)
     logger.debug('Post background average %f' % a0)
 
-    PF_rms = np.sqrt( 2* sum(bla)) / a0
+    summed_bla = np.sum(bla)
+
+    if summed_bla <0 :
+        logger.warning('Poissononian correction in pulse_fraction_from_data_rms gives a negative value, resetting it to zero ')
+        summed_bla = 0
+    PF_rms = np.sqrt( 2* summed_bla) / a0
 
 
     col = cm.viridis(np.linspace(0, 1,int(500)))
@@ -1754,6 +1757,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
             if n_harm == n_harm_max:
                 logger.debug('maximum number of harmonics reached')
         elif statistics=='cstat':
+            
             cstat_val = cstat.cash_mod(y[y>0],x[y>0]).sum()
             c_e, c_v = cstat.cash_mod_expectations(y[y>0])
             tmp1 = np.sum(c_e)
