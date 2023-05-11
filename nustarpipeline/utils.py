@@ -1759,7 +1759,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
             if n_harm == n_harm_max:
                 logger.debug('maximum number of harmonics reached')
         elif statistics=='cstat':
-            mask = (y>0) #& (x>=0) # the second part should never be needed
+            mask = (y>0) & (x>=0) # the second part should never be needed
             cstat_val = cstat.cash_mod(y[mask],x[mask]).sum()
             c_e, c_v = cstat.cash_mod_expectations(y[mask])
             tmp1 = np.sum(c_e)
@@ -1867,7 +1867,8 @@ def pulse_fraction_from_data_min_max(x,dx):
 import matplotlib.cm
 
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
-                         sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None):
+                         sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None,
+                         energy_on_y=True):
     '''
     :param ee: y-scale (time or energy)
     :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
@@ -1882,6 +1883,7 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     ;param min_level the minimum level for contours
     ;param max_level the maximum level for contours
     ;param source_name if not None, it is used as plot title
+    'param energy_on_y (def True) if plotting energy on vertical axis
     :return:
     '''
 
@@ -1908,21 +1910,36 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     if max_level is None:
         max_level = np.max(pp1)
     levels = np.linspace(min_level, max_level, n_levels)
-    cs = plt.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
+    if energy_on_y:
+        cs = plt.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
+                           extend="both", zorder=0)
+    else:
+        cs = plt.contourf(ee, phi, np.transpose(pp1), cmap=cmap, levels=levels,
                            extend="both", zorder=0)
     cs.cmap.set_under('k')
     cs.set_clim(np.min(levels), np.max(levels))
     cb = plt.colorbar(cs)
 
-    plt.xlabel('Phase')
-    if kind == 'E':
-        plt.yscale('log')
-        plt.ylabel('Energy [keV]')
-    elif kind == 'T':
-        plt.ylabel('Time [s]')
-    elif kind == 'NE':
-        plt.yscale('log')
-        plt.ylabel('$E/E_\\mathrm{Cyc}$')
+    if energy_on_y:
+        plt.xlabel('Phase')
+        if kind == 'E':
+            plt.yscale('log')
+            plt.ylabel('Energy [keV]')
+        elif kind == 'T':
+            plt.ylabel('Time [s]')
+        elif kind == 'NE':
+            plt.yscale('log')
+            plt.ylabel('$E/E_\\mathrm{Cyc}$')
+    else:
+        plt.ylabel('Phase')
+        if kind == 'E':
+            plt.xscale('log')
+            plt.xlabel('Energy [keV]')
+        elif kind == 'T':
+            plt.xlabel('Time [s]')
+        elif kind == 'NE':
+            plt.xscale('log')
+            plt.xlabel('$E/E_\\mathrm{Cyc}$')        
 
     if source_name is not None:
         plt.title(source_name)
