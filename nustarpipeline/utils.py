@@ -1868,7 +1868,7 @@ import matplotlib.cm
 
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
                          sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None,
-                         energy_on_y=True):
+                         energy_on_y=True, axis=None, axis_cb=None, colorbar=True):
     '''
     :param ee: y-scale (time or energy)
     :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
@@ -1902,7 +1902,9 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
             pp1[i, :] = (x - m) / s
 
     phi = np.linspace(0, 1, pp.shape[1])
-    plt.figure(figsize=(5.5, 4.2))
+    if axis is None:
+        fig = plt.figure(figsize=(5.5, 4.2))
+        axis = plt.gca()
     # if sliders:
     #     plt.subplots_adjust(top=0.82)
     if min_level is None:
@@ -1911,40 +1913,41 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
         max_level = np.max(pp1)
     levels = np.linspace(min_level, max_level, n_levels)
     if energy_on_y:
-        cs = plt.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
+        cs = axis.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
                            extend="both", zorder=0)
     else:
-        cs = plt.contourf(ee, phi, np.transpose(pp1), cmap=cmap, levels=levels,
+        cs = axis.contourf(ee, phi, np.transpose(pp1), cmap=cmap, levels=levels,
                            extend="both", zorder=0)
     cs.cmap.set_under('k')
     cs.set_clim(np.min(levels), np.max(levels))
-    cb = plt.colorbar(cs)
+    if colorbar:
+        cb = plt.colorbar(cs, ax=axis, cax= axis_cb)
 
     if energy_on_y:
-        plt.xlabel('Phase')
+        axis.set_xlabel('Phase')
         if kind == 'E':
-            plt.yscale('log')
-            plt.ylabel('Energy [keV]')
+            axis.set_yscale('log')
+            axis.set_ylabel('Energy [keV]')
         elif kind == 'T':
-            plt.ylabel('Time [s]')
+            axis.set_ylabel('Time [s]')
         elif kind == 'NE':
-            plt.yscale('log')
-            plt.ylabel('$E/E_\\mathrm{Cyc}$')
+            axis.set_yscale('log')
+            axis.set_ylabel('$E/E_\\mathrm{Cyc}$')
     else:
-        plt.ylabel('Phase')
+        axis.set_ylabel('Phase')
         if kind == 'E':
-            plt.xscale('log')
-            plt.xlabel('Energy [keV]')
+            axis.set_xscale('log')
+            axis.set_xlabel('Energy [keV]')
         elif kind == 'T':
-            plt.xlabel('Time [s]')
+            axis.set_xlabel('Time [s]')
         elif kind == 'NE':
-            plt.xscale('log')
-            plt.xlabel('$E/E_\\mathrm{Cyc}$')        
+            axis.set_xscale('log')
+            axis.set_xlabel('$E/E_\\mathrm{Cyc}$')        
 
     if source_name is not None:
-        plt.title(source_name)
+        axis.set_title(source_name)
     if outfile is not None:
-        plt.savefig(outfile)
+        axis.set_savefig(outfile)
 
     if sliders:
         # Nice to have : slider
@@ -1969,7 +1972,7 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
         smin.on_changed(update)
         smax.on_changed(update)
 
-        return cs
+    return axis
 
 
 
