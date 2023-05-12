@@ -2549,3 +2549,110 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
     if stem is not None:
         plt.savefig(stem+'plot_all.pdf')
     return fig
+
+
+def plot_matrix_as_image2(ax, ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
+                         sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None,
+                         energy_on_y=True):
+    '''
+    :param ee: y-scale (time or energy)
+    :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
+    :param kind: * 'E' energy phase
+                 * 'T' Time-phase
+                 * 'NE' energy phase with energy normalized to the cyclotron energy
+    :param normalize: normalize each pulse at its average and divide by the standard deviation
+    :param outfile: the file to save the figure as image (optional)
+    ;param cmap the colormap of matplotlib, defaults to matplotlib.cm.gist_earth
+    ;param sliders if True uses sliders
+    ;param n_levels the number of linearly spaced contour levels
+    ;param min_level the minimum level for contours
+    ;param max_level the maximum level for contours
+    ;param source_name if not None, it is used as plot title
+    'param energy_on_y (def True) if plotting energy on vertical axis
+    :return:
+    '''
+
+    import matplotlib.pyplot as plt
+    from matplotlib.widgets import Slider
+    # from matplotlib.widgets import Button
+
+    if pp.shape[0] != len(ee):
+        raise ImportError('len(ee) [%d] != # rows pp [%d]' % (len(ee), pp.shape[0]))
+    pp1 = pp.copy()
+    if normalize:
+        for i in range(pp.shape[0]):
+            x = pp[i, :]
+            m = np.mean(x)
+            s = np.std(x)
+            pp1[i, :] = (x - m) / s
+
+    phi = np.linspace(0, 1, pp.shape[1])
+    fig = plt.figure(figsize=(5.5, 4.2))
+    ax = plt.subplots(111)
+    # if sliders:
+    #     plt.subplots_adjust(top=0.82)
+    if min_level is None:
+        min_level = np.min(pp1)
+    if max_level is None:
+        max_level = np.max(pp1)
+    levels = np.linspace(min_level, max_level, n_levels)
+    if energy_on_y:
+        ax.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
+                           extend="both", zorder=0)
+    else:
+        ax.contourf(ee, phi, np.transpose(pp1), cmap=cmap, levels=levels,
+                           extend="both", zorder=0)
+    ax.cmap.set_under('k')
+    ax.set_clim(np.min(levels), np.max(levels))
+    cb = plt.colorbar(ax)
+
+    if energy_on_y:
+        plt.xlabel('Phase')
+        if kind == 'E':
+            ax.set_yscale('log')
+            ax.set_ylabel('Energy [keV]')
+        elif kind == 'T':
+            ax.set_ylabel('Time [s]')
+        elif kind == 'NE':
+            ax.set_yscale('log')
+            ax.set_ylabel('$E/E_\\mathrm{Cyc}$')
+    else:
+        ax.set_ylabel('Phase')
+        if kind == 'E':
+            ax.set_xscale('log')
+            ax.set_xlabel('Energy [keV]')
+        elif kind == 'T':
+            ax.set_xlabel('Time [s]')
+        elif kind == 'NE':
+            ax.set_xscale('log')
+            ax.set_xlabel('$E/E_\\mathrm{Cyc}$')
+
+    if source_name is not None:
+        ax.set_title(source_name)
+    if outfile is not None:
+        ax.set_savefig(outfile)
+
+    if sliders:
+        # Nice to have : slider
+        cmin = ax.set_axes([0.05, 0.95, 0.3, 0.02])
+        cmax = ax.set_axes([0.65, 0.95, 0.3, 0.02])
+
+        smin = Slider(cmin, 'Min', min_level, max_level, valinit=np.min(levels), orientation='horizontal')
+        smax = Slider(cmax, 'Max', min_level, max_level, valinit=np.max(levels), orientation='horizontal')
+        # areplot = plt.axes([0.4, 0.88, 0.1, 0.05])
+        # bnext = Button(areplot, 'Reset', color='0.55', hovercolor='0.9')
+        n_levels = 10
+
+        # def reset(x):
+        #     smin.reset()
+        #     smax.reset()
+        # cid = bnext.on_clicked(reset)
+
+        def update(x):
+            if smin.val < smax.val:
+                ax.set_clim(smin.val, smax.val)
+
+        smin.on_changed(update)
+        smax.on_changed(update)
+
+        #return cs
