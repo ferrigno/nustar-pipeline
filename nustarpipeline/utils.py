@@ -1902,7 +1902,7 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
             pp1[i, :] = (x - m) / s
 
     phi = np.linspace(0, 1, pp.shape[1])
-    plt.figure(figsize=(8.8, 7))
+    plt.figure(figsize=(5.5, 4.2))
     # if sliders:
     #     plt.subplots_adjust(top=0.82)
     if min_level is None:
@@ -2349,8 +2349,8 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
 
     return lag, np.array(correlation)
 
-def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100, 
-                            use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title=''):
+def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100,
+                            use_poisson=False, Feline = [], Ecycl = [], n_to_fit=3, debug_plot=False, stem=None, title=''):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
@@ -2415,18 +2415,29 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             raise ValueError('You should provide energy vetcors with size %d to plot, but was %d' % \
                              (len(lags), len(ee_pulsed)))
         
-        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(6, 8), sharex=True, gridspec_kw={'height_ratios': [1, 1],
-                                                                              'hspace': 0.0})
-        ax1.errorbar(ee_pulsed, correlations, xerr=dee_pulsed, yerr=correlation_errors, marker='.', linestyle='')
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(4.5, 7), sharex=True, gridspec_kw={'height_ratios': [1, 1],
+                                                                              'hspace': 0.0, 'right':0.99, 'left':0.2})
+
+        cc = iter(plt.cm.viridis(np.linspace(0, 1, 5)))
+        ax1.errorbar(ee_pulsed, correlations, xerr=dee_pulsed, yerr=correlation_errors, marker='.', linestyle='',color = next(cc))
         ax1.set_title(title)
         ax1.set_ylabel('Correlation')
-        ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='x', linestyle='')
+        ax2.set_xscale('log')
+        ax1.set_xscale('log')
+        ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='',color = next(cc))
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
-        ax2.set_ylabel('Lag (phase units)')
-        ax2.set_xlabel('Energy [keV]')
-        ax2.set_xscale('log')
-        fig.savefig(stem+'_lag_correlation.png' )
+        col2 = next(cc)
+        ax1.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
+        ax2.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
+
+    if Feline is not None:
+        col2 = next(cc)
+        ax1.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
+        ax2.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
+    ax2.set_ylabel('Lag (phase units)')
+    ax2.set_xlabel('Energy [keV]')
+    fig.savefig(stem+'_lag_correlation.png' )
 
     return lags, lag_errors, correlations, correlation_errors
 
@@ -2492,4 +2503,49 @@ mcmc_latex_dict = {
 }
 
 
+def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log', title = None,stem = ' '):
+    """ final visual results of the analysis performed on the harmonics
+    Args:
+        energy: np.2d-array [energy,denergy]
 
+    Returns:
+    """
+    fig, ax = plt.subplots(2, 2, sharex=True, figsize=(8, 6),gridspec_kw={'height_ratios': [1, 1],
+                                                                              'hspace': 0.0})
+    plt.subplots_adjust(left=None, bottom=None, right=None, top=None, wspace=0.3)
+    if title is not None:
+        plt.suptitle(str(title),size = 23)
+    color = iter(plt.cm.viridis(np.linspace(0, 1, 7)))
+    #col = next(color)
+    ax[0][0].errorbar(energy[0], a1[0], xerr=energy[1], yerr=a1[1], linestyle='', marker='.', color=next(color))
+    ax[0][0].set_ylabel('$A_1$')
+    ax[1][0].errorbar(energy[0], phi1[0], xerr=energy[1], yerr=phi1[1], linestyle='', marker='.',color=next(color))
+    ax[1][0].set_ylabel('$\phi_1$')
+
+    ax[0][1].errorbar(energy[0], a2[0], xerr=energy[1], yerr=a2[1], linestyle='', marker='.', color=next(color))
+    ax[0][1].set_ylabel('$A_2$')
+    ax[1][1].errorbar(energy[0], phi2[0], xerr=energy[1], yerr=phi2[1], linestyle='', marker='.', color=next(color))
+    ax[1][1].set_ylabel('$\phi_2$')
+
+
+    ax[1][0].set_xlabel('Energy [keV]')
+    ax[1][1].set_xlabel('Energy [keV]')
+
+    col2 = next(color)
+    for [aa, bb] in ax[:][:]:
+        aa.set_xscale(xscale)
+
+        aa.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
+        bb.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
+
+    if Feline is not None:
+        col2 = next(color)
+        for [aa, bb] in ax[:][:]:
+            aa.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
+            bb.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
+
+
+    plt.show()
+    if stem is not None:
+        plt.savefig(stem+'plot_all.pdf')
+    return fig
