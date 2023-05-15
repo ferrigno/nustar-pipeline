@@ -1601,7 +1601,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
                 if high_part:
                     labels.append(latex_dict[kk.replace('g','gg')] )
                 else:
-                    latex_dict[kk]
+                    labels.append(latex_dict[kk])
             except:
                 logger.info('%s not in the latex dictionary' % kk)
                 labels.append(kk)
