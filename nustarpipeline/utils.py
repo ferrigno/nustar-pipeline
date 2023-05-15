@@ -26,7 +26,26 @@ def log_subprocess_output(pipe):
 
 shell_cmd = 'timingsuite <timing_cmd.txt'
 
-
+mcmc_latex_dict = {
+    'poly_c0' : '$c_0$',
+    'poly_c1' : '$c_1$',
+    'poly_c2' : '$c_2$',
+    'poly_c3' : '$c_3$',
+    'poly_c4' : '$c_4$',
+    'poly_c5' : '$c_5$',
+    'poly_c6' : '$c_6$',
+    'poly_c7' : '$c_7$',
+    'g1_amplitude': '$A_\\mathrm{Fe}$',
+    'g1_center': '$E_\\mathrm{Fe}$',
+    'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
+    'gg1_amplitude': '$A_\\mathrm{Cyc}$',
+    'gg1_center': '$E_\\mathrm{Cyc}$',
+    'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
+    'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
+    'gg2_center': '$E_\\mathrm{Cyc2}$',
+    'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
+    'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
+}
 
 
 def run(cmd=shell_cmd):
@@ -1530,7 +1549,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
-                     stem='posterior'):
+                     stem='posterior', high_part=True, latex_dict = mcmc_latex_dict):
     '''
     this function explore the posterior parameter space obtained with a previous fit
     using mcmc
@@ -1554,7 +1573,10 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         how many first step not to consider, default = 500
     plot_corner : BOOLEAN
         if the corner_plot has to be plotted
-
+    high_part : BOOLEAN
+        if True the latex labels interpret Gaussians as E_cyc, if False as E_Fe 
+    latex_dict :
+        a dictionary for formatting labels in latex (default is from the module)
     Returns
     -------
     explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
@@ -1573,7 +1595,18 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
                                 is_weighted=True, burn=hm_jump)
     if plot_corner:
-        emcee_plot = corner.corner(explore.flatchain, labels=explore.var_names, show_titles=True,
+        labels = []
+        for kk in explore.var_names:
+            try:
+                if high_part:
+                    labels.append(latex_dict[kk.replace('g','gg')] )
+                else:
+                    latex_dict[kk]
+            except:
+                logger.info('%s not in the latex dictionary' % kk)
+                labels.append(kk)
+
+        emcee_plot = corner.corner(explore.flatchain, labels=labels, show_titles=True,
                                    plot_datapoints=True,figsize = (16,16))
         emcee_plot.savefig(stem+'_corner.pdf')
 
@@ -2518,27 +2551,6 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
         out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
     out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
     return out_dict
-
-mcmc_latex_dict = {
-    'poly_c0' : '$c_0$',
-    'poly_c1' : '$c_1$',
-    'poly_c2' : '$c_2$',
-    'poly_c3' : '$c_3$',
-    'poly_c4' : '$c_4$',
-    'poly_c5' : '$c_5$',
-    'poly_c6' : '$c_6$',
-    'poly_c7' : '$c_7$',
-    'g1_amplitude': '$A_\\mathrm{Fe}$',
-    'g1_center': '$E_\\mathrm{Fe}$',
-    'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
-    'gg1_amplitude': '$A_\\mathrm{Cyc}$',
-    'gg1_center': '$E_\\mathrm{Cyc}$',
-    'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
-    'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
-    'gg2_center': '$E_\\mathrm{Cyc2}$',
-    'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
-    'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
-}
 
 
 def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log', title = None,stem = ' '):
