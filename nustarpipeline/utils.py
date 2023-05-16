@@ -1106,7 +1106,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
                               y_lim=[0,1], 
-                              noFe=False, threshold_p_value=5e-2):
+                              noFe=False, threshold_p_value=5e-2,exclude = None):
     """This function implements the logics to perform a fit of the pulsed fraction.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
@@ -1149,6 +1149,17 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         two fitting objects for the two ranges (the output of utils.fit_pulsed_frac). if only one is used, the second is None.
      """    
     from scipy import interpolate
+
+    if exclude is not None:
+        ee_pulsed = ee_pulsed.copy()
+        dee_pulsed = dee_pulsed.copy()
+        pulsed_frac = pulsed_frac.copy()
+        dpulsed_frac = dpulsed_frac.copy()
+        print(exclude)
+        ee_pulsed = ee_pulsed[0:exclude].copy()
+        dee_pulsed = dee_pulsed[0:exclude].copy()
+        pulsed_frac = pulsed_frac[0:exclude].copy()
+        dpulsed_frac = dpulsed_frac[0:exclude].copy()
 
     if type(poly_deg) is not list:
         poly_deg = [poly_deg]
@@ -1868,7 +1879,7 @@ import matplotlib.cm
 
 def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
                          sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None,
-                         energy_on_y=True, axis=None, axis_cb=None, colorbar=True):
+                         energy_on_y=True, axis=None, axis_cb=None, colorbar=True, plot_big = False):
     '''
     :param ee: y-scale (time or energy)
     :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
@@ -1928,6 +1939,10 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
         if kind == 'E':
             axis.set_yscale('log')
             axis.set_ylabel('Energy [keV]')
+            if plot_big:
+                axis.set_ylabel(None)
+                axis.set_yticks([])
+
         elif kind == 'T':
             axis.set_ylabel('Time [s]')
         elif kind == 'NE':
@@ -2506,38 +2521,69 @@ mcmc_latex_dict = {
 }
 
 
-def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log', title = None,stem = ' '):
+
+def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log', title = None,stem = ' ',
+                       axis1 = None, axis2 = None, axis3 = None, axis4 = None, exclude = None):
     """ final visual results of the analysis performed on the harmonics
     Args:
         energy: np.2d-array [energy,denergy]
+        a1: np.2d-array amplitude, damplitude first harmonics
+        phi1: np.2d-array: phases, dphases first harmonics
+        a2: np.2d-array amplitude, damplitude first harmonics
+        phi2: np.2d-array: phases, dphases first harmonics
+
 
     Returns:
     """
-    fig, ax = plt.subplots(2, 2, sharex=True, figsize=(8, 6),gridspec_kw={'height_ratios': [1, 1],
-                                                                              'hspace': 0.0})
+    fig, ax = plt.subplots(2, 2, sharex=True, figsize=(8, 6), gridspec_kw={'height_ratios': [1, 1],
+                                                                           'hspace': 0.0})
+
+
+
+    if axis1 is None:
+        fig = plt.gca()
     plt.subplots_adjust(left=None, bottom=None, right=None, top=None, wspace=0.3)
+
     if title is not None:
         plt.suptitle(str(title),size = 23)
     color = iter(plt.cm.viridis(np.linspace(0, 1, 7)))
     #col = next(color)
-    ax[0][0].errorbar(energy[0], a1[0], xerr=energy[1], yerr=a1[1], linestyle='', marker='.', color=next(color))
-    ax[0][0].set_ylabel('$A_1$')
-    ax[1][0].errorbar(energy[0], phi1[0], xerr=energy[1], yerr=phi1[1], linestyle='', marker='.',color=next(color))
-    ax[1][0].set_ylabel('$\phi_1$')
 
-    ax[0][1].errorbar(energy[0], a2[0], xerr=energy[1], yerr=a2[1], linestyle='', marker='.', color=next(color))
-    ax[0][1].set_ylabel('$A_2$')
-    ax[1][1].errorbar(energy[0], phi2[0], xerr=energy[1], yerr=phi2[1], linestyle='', marker='.', color=next(color))
-    ax[1][1].set_ylabel('$\phi_2$')
+    ax[0][0] = axis1
+    ax[0][1] = axis2
+    ax[1][0] = axis3
+    ax[1][1] = axis4
+
+    fig.set_title('1st Harmonic',size = 8)
+    if exclude is not None:
+        axis1.errorbar(energy[0][:exclude], a1[0][:exclude], xerr=energy[1][:exclude], yerr=a1[1][:exclude], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5 )
+        axis3.errorbar(energy[0][:exclude], phi1[0][:exclude], xerr=energy[1][:exclude], yerr=phi1[1][:exclude], linestyle='', marker='.',color=next(color),linewidth= 1.1,markersize =3.5)
+        axis2.errorbar(energy[0][:exclude], a2[0][:exclude], xerr=energy[1][:exclude], yerr=a2[1][:exclude], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
+        axis4.errorbar(energy[0][:exclude], phi2[0][:exclude], xerr=energy[1][:exclude], yerr=phi2[1][:exclude], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
 
 
-    ax[1][0].set_xlabel('Energy [keV]')
-    ax[1][1].set_xlabel('Energy [keV]')
+    else:
+        axis1.errorbar(energy[0], a1[0], xerr=energy[1], yerr=a1[1], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5 )
+        axis3.errorbar(energy[0], phi1[0], xerr=energy[1], yerr=phi1[1], linestyle='', marker='.',color=next(color),linewidth= 1.1,markersize =3.5)
+        axis2.errorbar(energy[0], a2[0], xerr=energy[1], yerr=a2[1], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
+        axis4.errorbar(energy[0], phi2[0], xerr=energy[1], yerr=phi2[1], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
+
+
+    axis2.set_title('2nd Harmonic', size=8)
+    axis4.set_ylabel('$\phi_2$')
+    axis2.set_ylabel('$A_2$')
+    axis3.set_ylabel('$\phi_1$')
+    axis1.set_ylabel('$A_1$')
+
+
+    axis3.set_xlabel('E [keV]')
+    axis4.set_xlabel('E [keV]')
+
 
     col2 = next(color)
     for [aa, bb] in ax[:][:]:
         aa.set_xscale(xscale)
-
+        bb.set_xscale(xscale)
         aa.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
         bb.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
 
@@ -2548,114 +2594,371 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
             bb.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
 
 
-    plt.show()
+    #plt.show()
     if stem is not None:
         plt.savefig(stem+'plot_all.pdf')
     return fig
 
 
-def plot_matrix_as_image2(ax, ee, pp, kind='E', normalize=True,outfile=None, cmap=matplotlib.cm.gist_earth,
-                         sliders=False, n_levels=30, min_level=None, max_level=None, source_name=None,
-                         energy_on_y=True):
-    '''
-    :param ee: y-scale (time or energy)
-    :param pp: Energy-Phase or Time-Phase matrix (# of rows must equal len(ee))
-    :param kind: * 'E' energy phase
-                 * 'T' Time-phase
-                 * 'NE' energy phase with energy normalized to the cyclotron energy
-    :param normalize: normalize each pulse at its average and divide by the standard deviation
-    :param outfile: the file to save the figure as image (optional)
-    ;param cmap the colormap of matplotlib, defaults to matplotlib.cm.gist_earth
-    ;param sliders if True uses sliders
-    ;param n_levels the number of linearly spaced contour levels
-    ;param min_level the minimum level for contours
-    ;param max_level the maximum level for contours
-    ;param source_name if not None, it is used as plot title
-    'param energy_on_y (def True) if plotting energy on vertical axis
-    :return:
-    '''
+def elaborate_pulsed_fraction2(ee, dee, pf, dpf, debug_plots=False, e1=10, e2=20,
+                              ylabel='PF',
+                              stem='', poly_deg=[3, 3], title='', save_plot=True, e_threshold=0.3,
+                              division_derivative_order=2, max_n_high_lines=2, forced_gaussian_centroids=[],
+                              forced_gaussian_amplitudes=[],
+                              forced_gaussian_sigmas=[],
+                              y_lim=[0, 1],
+                              noFe=False, threshold_p_value=5e-2, axis1 = None, axis2 = None,ind = None):
+    """This function implements the logics to perform a fit of the pulsed fraction.
+    It first interpolates the pulsed fraction with a spline to find extremes of the function.
+    Then it performs a fit with a polynomial plus gaussians.
+    The general idea is to split the pulsed fraction into two regions, based on the flex of the function.
+    Then to fit the lower energy checking for a gaussian feature in correspondence of the iron line complex.
+    Then we look for minima of the PF in the highe part and inet gussians.
+    If there are too may minima, we reduce them.
+    Logic is included to comply with few points.
 
-    import matplotlib.pyplot as plt
-    from matplotlib.widgets import Slider
-    # from matplotlib.widgets import Button
+    Args:
+        ee_pulsed (numpy array): energy
+        dee_pulsed (numpy array): energy error
+        pulsed_frac (numpy array): pulsed fraction
+        dpulsed_frac (numpy array): pulsed fraction uncertainty
+        debug_plots (bool, optional): plot the derivative and the fits. Defaults to True.
+        e1 (int, optional): lower energy to search the flex in this interval. Defaults to 10.
+        e2 (int, optional): lower energy to search the flex in this interval. Defaults to 20.
+        ylabel (str) : label of the y axis. Default 'PF', first, second for amplitude of 1st and 2nd hamonics, respectively
+        Note that if you put e1>=e2, we will use only one interval.
+        stem (str, optional): a string in fron of output plot names. Defaults to ''.
+        poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3. If <0, it inreases the value until a p-value of
+                                                at least threshold_p_value is reached
+        title (str, optional): title of the plots. Defaults to ''.
+        save_plot (bool, optional): if plots should be saved Defaults to True.
+        e_threshold (float, optional): if energies of PF minima differ in relative terms less than this values, they are reduced.
+                                       ex.: if the algorithm finds minima at 32 and 35 keV, it retains only 32.
+                                       This is used also as a range for the centroid search from (1-e_treshold)*e_centroid to
+                                       (1+e_treshold)*e_centroid Defaults to 0.3.
+        division_derivative_order (int, optional): order of the derivative to search for the division, if 2 it searches a flex. Defaults to 2.
+        max_n_high_lines (int, optional): do not use more gaussians thn this. Defaults to 2.
+        forced_gaussian_centroids (list, optional): you can force the initial centroid energies with this parameter. Defaults to [].
+        forced_gaussian_amplitudes (list, optional): you can force the initial amplitudes with this parameter, if the length of the list
+                                                    is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
+        forced_gaussian_sigmas (list, optional): you can force the initial sigmas with this parameter, if the length of the list
+                                                 is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
+        y_lim : limits for the plotting. Defaults to [0,1]
+        noFe : exclude the 6.4 keV Gaussian feature, defaults to False
+        threshold_p_value : defaults to 1e-4 it is the threshold p-value above which the polynomial degree is acceptable
+    Returns:
+        two fitting objects for the two ranges (the output of utils.fit_pulsed_frac). if only one is used, the second is None.
+     """
+    from scipy import interpolate
 
-    if pp.shape[0] != len(ee):
-        raise ImportError('len(ee) [%d] != # rows pp [%d]' % (len(ee), pp.shape[0]))
-    pp1 = pp.copy()
-    if normalize:
-        for i in range(pp.shape[0]):
-            x = pp[i, :]
-            m = np.mean(x)
-            s = np.std(x)
-            pp1[i, :] = (x - m) / s
-
-    phi = np.linspace(0, 1, pp.shape[1])
-    fig = plt.figure(figsize=(5.5, 4.2))
-    ax = plt.subplots(111)
-    # if sliders:
-    #     plt.subplots_adjust(top=0.82)
-    if min_level is None:
-        min_level = np.min(pp1)
-    if max_level is None:
-        max_level = np.max(pp1)
-    levels = np.linspace(min_level, max_level, n_levels)
-    if energy_on_y:
-        ax.contourf(phi, ee, pp1, cmap=cmap, levels=levels,
-                           extend="both", zorder=0)
+    if type(poly_deg) is not list:
+        poly_deg = [poly_deg]
     else:
-        ax.contourf(ee, phi, np.transpose(pp1), cmap=cmap, levels=levels,
-                           extend="both", zorder=0)
-    ax.cmap.set_under('k')
-    ax.set_clim(np.min(levels), np.max(levels))
-    cb = plt.colorbar(ax)
-
-    if energy_on_y:
-        plt.xlabel('Phase')
-        if kind == 'E':
-            ax.set_yscale('log')
-            ax.set_ylabel('Energy [keV]')
-        elif kind == 'T':
-            ax.set_ylabel('Time [s]')
-        elif kind == 'NE':
-            ax.set_yscale('log')
-            ax.set_ylabel('$E/E_\\mathrm{Cyc}$')
+        poly_deg = poly_deg
+    if ind:
+        ee_pulsed = ee.copy[:ind]
+        dee_pulsed = dee.copy[:ind]
+        pulsed_frac = pf.copy[:ind]
+        dpulsed_frac = dpf.copy[:ind]
     else:
-        ax.set_ylabel('Phase')
-        if kind == 'E':
-            ax.set_xscale('log')
-            ax.set_xlabel('Energy [keV]')
-        elif kind == 'T':
-            ax.set_xlabel('Time [s]')
-        elif kind == 'NE':
-            ax.set_xscale('log')
-            ax.set_xlabel('$E/E_\\mathrm{Cyc}$')
+        ee_pulsed = ee.copy
+        dee_pulsed = dee.copy
+        pulsed_frac = pf.copy
+        dpulsed_frac = dpf.copy
 
-    if source_name is not None:
-        ax.set_title(source_name)
-    if outfile is not None:
-        ax.set_savefig(outfile)
 
-    if sliders:
-        # Nice to have : slider
-        cmin = ax.set_axes([0.05, 0.95, 0.3, 0.02])
-        cmax = ax.set_axes([0.65, 0.95, 0.3, 0.02])
 
-        smin = Slider(cmin, 'Min', min_level, max_level, valinit=np.min(levels), orientation='horizontal')
-        smax = Slider(cmax, 'Max', min_level, max_level, valinit=np.max(levels), orientation='horizontal')
-        # areplot = plt.axes([0.4, 0.88, 0.1, 0.05])
-        # bnext = Button(areplot, 'Reset', color='0.55', hovercolor='0.9')
-        n_levels = 10
+    smoothing = interpolate.UnivariateSpline(ee_pulsed, pulsed_frac, w=1. / dpulsed_frac, k=3)
+    fake_en = np.linspace(ee_pulsed[0], ee_pulsed[-1], 1000)
+    smoothed_pulsed_frac_deriv = smoothing.derivative(1)(fake_en)
+    smoothed_pulsed_frac_deriv_2 = smoothing.derivative(2)(fake_en)
 
-        # def reset(x):
-        #     smin.reset()
-        #     smax.reset()
-        # cid = bnext.on_clicked(reset)
+    def get_zeros(energy, deriv, deriv_2, selection):
+        positive = deriv[selection] > 0
+        ind_extreme = np.where(np.bitwise_xor(positive[1:], positive[:-1]))
+        # print(energy[selection][ind_extreme])
+        if deriv_2 is not None:
+            ind_zeros = deriv_2[selection][ind_extreme] > 0
+            return energy[selection][ind_extreme][ind_zeros]
+        else:
+            ind_zeros = ind_extreme
+            return energy[selection][ind_zeros]
 
-        def update(x):
-            if smin.val < smax.val:
-                ax.set_clim(smin.val, smax.val)
+    def get_minimum(energy, deriv, selection):
+        ind_min = np.argmin(deriv[selection])
+        return energy[selection][ind_min]
 
-        smin.on_changed(update)
-        smax.on_changed(update)
+    if debug_plots:
+        fig, axes = plt.subplots(1, 2, sharex=True)
+        axes[0].errorbar(ee_pulsed, pulsed_frac, xerr=dee_pulsed, yerr=dpulsed_frac, linestyle='')
+        axes[0].set_xlabel('Energy [keV]')
+        axes[0].set_ylabel('Pulsed Fraction')
+        axes[0].plot(fake_en, smoothing(fake_en))
 
-        #return cs
+        pulsed_frac_deriv = np.gradient(pulsed_frac, ee_pulsed)
+        axes[1].plot(ee_pulsed, (pulsed_frac_deriv))
+        axes[1].plot(fake_en, smoothed_pulsed_frac_deriv)
+        axes[1].set_xlabel('Energy [keV]')
+        axes[1].set_ylabel('Pulsed Fraction Derivative')
+
+    ind_range1 = (fake_en >= e1) & (fake_en <= e2)
+    make_double_fit = True
+    if np.sum(ind_range1) <= 0:
+        make_double_fit = False
+
+    if noFe:
+        center = []
+        sigma = []
+        amplitude = []
+        n_gauss = 0
+    else:
+        center = [[6.5, 5.5, 7.5]]
+        sigma = [[0.2, 0, 2.0]]
+        amplitude = [[0, -1, 1]]
+        n_gauss = 1
+
+    e_turn = 0
+    if make_double_fit:
+        if division_derivative_order == 2:
+            e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv_2, None, ind_range1)
+        else:
+            e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, ind_range1)
+
+        if len(e_turn) == 0:
+            logger.info('Using the minimum derivative instead of zero in dividing regimes')
+            e_turn = get_minimum(fake_en, smoothed_pulsed_frac_deriv, ind_range1)
+        else:
+            logger.info('Getting a zero of derivative to divide regimes')
+            e_turn = e_turn[0]
+
+        logger.info("We separate PF fit at %f keV" % e_turn)
+
+        if debug_plots:
+            axes[0].axvline(e_turn, 0, 1, color='cyan')
+            axes[1].axvline(e_turn, 0, 1, color='cyan')
+
+        ind_low = ee_pulsed <= e_turn
+        ind_high = ee_pulsed > e_turn
+        logger.info('We use %d points in the low-energy' % np.sum(ind_low))
+
+    else:
+        # all values
+        ind_low = ee_pulsed > 0
+        # no value
+        ind_high = ee_pulsed > 0
+
+        if len(forced_gaussian_centroids) > 0:
+            center += [[ee, (1 - e_threshold) * ee, (1 + e_threshold) * ee] for ee in forced_gaussian_centroids]
+            if len(forced_gaussian_sigmas) == len(forced_gaussian_centroids):
+                sigma += [[ee, 0, 2 * ee] for ee in forced_gaussian_sigmas]
+            else:
+                sigma = [[1 + 0 * ee, 0, 3] for ee in forced_gaussian_centroids]
+
+            if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids):
+                amplitude += [[ee, -2 * ee, 4 * ee] for ee in forced_gaussian_amplitudes]
+            else:
+                amplitude = [[0 * ee, -2, 2] for ee in forced_gaussian_centroids]
+            n_gauss = len(center)
+
+    pulsed_fit_low = fit_pulsed_frac(ee_pulsed[ind_low], dee_pulsed[ind_low],
+                                     pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss,
+                                     center=center,
+                                     sigma=sigma,
+                                     amplitude=amplitude, ylabel=ylabel,
+                                     degree_pol=poly_deg[0], plot_final=True, stem=stem + 'low', y_lim=y_lim,
+                                     threshold_p_value=threshold_p_value)
+
+    if make_double_fit:
+
+        e_cyc = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, fake_en > e_turn)
+
+        if len(e_cyc) > 1:
+            logger.info("Checking for too close Gaussians in %d elements" % len(e_cyc))
+            diff_e_cyc = (1 - e_cyc[0:-1] / e_cyc[1:])
+            ind_stay = diff_e_cyc > e_threshold
+            #         print(e_cyc)
+            #         print(diff_e_cyc)
+            #         print(ind_stay)
+            e_cyc = [e_cyc[0]] + [ee for ee in e_cyc[1:][ind_stay]]
+            logger.info("Kept %d gaussians" % len(e_cyc))
+
+        n_gauss = len(e_cyc)
+        if n_gauss > 0 and max_n_high_lines > 0 and len(forced_gaussian_centroids) == 0:
+            center = [[ee, (1 - e_threshold) * ee, (1 + e_threshold) * ee] for ee in e_cyc[0:max_n_high_lines]]
+            sigma = [[1 + 0 * ee, 0, 3] for ee in e_cyc]
+            amplitude = [[0 * ee, -2, 2] for ee in e_cyc]
+        elif len(forced_gaussian_centroids) > 0:
+            center = [[ee, (1 - e_threshold) * ee, (1 + e_threshold) * ee] for ee in forced_gaussian_centroids]
+
+            if len(forced_gaussian_sigmas) == len(forced_gaussian_centroids):
+                sigma = [[ee, 0, 2 * ee] for ee in forced_gaussian_sigmas]
+            else:
+                sigma = [[1 + 0 * ee, 0, 3] for ee in forced_gaussian_centroids]
+
+            if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids):
+                amplitude = [[ee, -2 * ee, 4 * ee] for ee in forced_gaussian_amplitudes]
+            else:
+                amplitude = [[0 * ee, -2, 2] for ee in forced_gaussian_centroids]
+            n_gauss = len(forced_gaussian_centroids)
+        else:
+            center = []
+            sigma = []
+            amplitude = []
+            n_gauss = 0
+
+        # print(center,sigma,amplitude)
+        logger.info('We use %d points in the high-energy' % np.sum(ind_high))
+        high_poly_deg = poly_deg[-1]
+
+        if np.sum(ind_high) <= high_poly_deg + n_gauss * 3:
+            logger.info("Reducing polynomial order")
+            while (np.sum(ind_high) <= high_poly_deg + n_gauss * 3) and high_poly_deg > 0:
+                high_poly_deg -= 1
+
+            if (np.sum(ind_high) <= high_poly_deg + n_gauss * 3):
+                n_gauss = 0
+                center = []
+                sigma = []
+                amplitude = []
+                high_poly_deg = 1
+
+        logger.info('We fit an order %d polynomial in the high-energy section' % high_poly_deg)
+        logger.info('We fit %d gaussians in the high-energy section' % n_gauss)
+
+        pulsed_fit_high = fit_pulsed_frac(ee_pulsed[ind_high], dee_pulsed[ind_high],
+                                          pulsed_frac[ind_high], dpulsed_frac[ind_high], n_gauss=n_gauss,
+                                          center=center,
+                                          sigma=sigma,
+                                          amplitude=amplitude,
+                                          degree_pol=high_poly_deg, plot_final=True, stem=stem + 'high',
+                                          y_lim=y_lim, ylabel=ylabel, threshold_p_value=threshold_p_value)
+    else:
+        pulsed_fit_high = None
+
+    from matplotlib.pyplot import cm
+    comps_low = pulsed_fit_low.eval_components(x=ee_pulsed[ind_low])
+    bb_low = (pulsed_frac[ind_low] - pulsed_fit_low.best_fit) / dpulsed_frac[ind_low]
+    if make_double_fit:
+        comps_high = pulsed_fit_high.eval_components(x=ee_pulsed[ind_high])
+        bb_high = (pulsed_frac[ind_high] - pulsed_fit_high.best_fit) / dpulsed_frac[ind_high]
+
+    col = cm.viridis(np.linspace(0, 1, 6))
+
+    fig, ax = plt.subplots(2, 1, figsize=(6.2, 6.0), sharex=True, gridspec_kw={'height_ratios': [3, 1],
+                                                                                       'hspace': 0.0})
+    if axis1 is None:
+        fig = plt.gca()
+    ax[0] = axis1
+    ax[1] = axis2
+    axis1.errorbar(ee_pulsed, pulsed_frac, xerr=dee_pulsed, yerr=dpulsed_frac, linestyle=''
+                 , fmt='.', color=col[4], label='data')
+    axis1.plot(ee_pulsed[ind_low], pulsed_fit_low.best_fit, '-', label='best fit (low)', color=col[0])
+    axis1.plot(ee_pulsed[ind_low], comps_low['poly_'], '--', label='Polynomial (low)', color=col[1])
+    if make_double_fit:
+        axis1.plot(ee_pulsed[ind_high], pulsed_fit_high.best_fit, '-', label='best fit (high)', color=col[2])
+        axis1.plot(ee_pulsed[ind_high], comps_high['poly_'], '--', label='Polynomial (high)', color=col[3])
+
+    axis1.legend(loc='upper left')
+    axis1.set_xscale('log')
+    axis2.set_xscale('log')
+    axis2.set_xlabel('E (keV)',labelpad = 1)
+    axis1.set_ylabel(ylabel)
+    axis1.set_ylim(y_lim)
+    # ax1.set_xlim(x_lim)
+    axis1.set_title(title)
+    if noFe is False:
+        axis1.axvline(6.5, 0, 1, linestyle='--', color='cyan')
+    for x in forced_gaussian_centroids:
+        axis1.axvline(x, 0, 1, linestyle='--', color='cyan')
+
+    axis2.set_ylabel('Residuals')
+    # ax1.set_ylim(-0.1, 1)
+    if make_double_fit:
+        axis2.errorbar(ee_pulsed, np.concatenate([bb_low, bb_high]), xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
+    else:
+        axis2.errorbar(ee_pulsed, bb_low, xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
+
+    axis2.axhline(y=0, color='k', linestyle='--')
+    if save_plot:
+        plt.savefig(stem + 'global_pulsed_fitted.pdf')
+    if axis1:
+        return fig
+    return pulsed_fit_low, pulsed_fit_high, e_turn
+
+
+
+def plot_all_paper(x,y, ee_pulsed,dee_pulsed,pulsed_frac,dpulsed_frac,e1,e2,fgc,fgs,fga,
+                   correlation, correlation_error,energy,lag,lag_error,a1,phi1,a2,phi2,feline,ecycl,stem = '', namefig,
+                  **kwargs):
+
+
+
+    from matplotlib.gridspec import GridSpec
+    color = iter(plt.cm.viridis(np.linspace(0, 1, 4)))
+    title = stem
+    fig = plt.figure(figsize=(12, 9))  # 20,17
+    fig.suptitle(title)
+
+    def format_axes(fig):
+        for i, ax in enumerate(fig.axes):
+            # ax.text(0.5, 0.5, "ax%d" % (i+1), va="center", ha="center")
+            ax.tick_params(labelbottom=False, labelleft=True)
+        ax10.tick_params(labelbottom=False, labelleft=False)
+        # ax2.set_rcParams(bottom = 0.2)
+
+    gs = GridSpec(19, 20, figure=fig, hspace=0.0, wspace=3.0)
+
+    # FIT PF
+    ax1 = fig.add_subplot(gs[0:7, :11])
+
+    ax2 = fig.add_subplot(gs[7:9, :11])
+
+    bb = elaborate_pulsed_fraction2(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, e1, e2,
+                                          stem=stem,poly_deg = -1,
+                                           axis1=ax1, axis2=ax2,threshold_p_value=0.05,forced_gaussian_centroids=fgc,
+                                    forced_gaussian_sigmas=fgs,
+                                    forced_gaussian_amplitudes=fga)
+
+    # harmonics
+
+    ax3 = fig.add_subplot(gs[11:15, 0:5])
+    ax4 = fig.add_subplot(gs[11:15, 6:11])
+    ax5 = fig.add_subplot(gs[15:19, 0:5])
+    ax6 = fig.add_subplot(gs[15:19, 6:11])
+
+    cs = plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline = feline, Ecycl =ecycl , title='Harmonics',
+                                  stem='', axis1=ax3,
+                                  axis2=ax4, axis3=ax5, axis4=ax6)
+
+    # matrix, lag, corrs
+    ax7 = fig.add_subplot(gs[2:7, 13:19])
+    ax8 = fig.add_subplot(gs[7:12, 13:19])
+    ax9 = fig.add_subplot(gs[12:17, 13:19])
+    ax10 = fig.add_subplot(gs[2:7, -1])
+
+    cm = plot_matrix_as_image(x, y, normalize=True, sliders=False,
+                                    max_level=2, min_level=-2,
+                                    n_levels=100, cmap=plt.cm.viridis, energy_on_y=False,
+                                    axis=ax7, axis_cb=ax10, plot_big=True)
+
+    color = iter(plt.cm.viridis(np.linspace(0, 1, 4)))
+
+
+    ax8.errorbar(ee_pulsed[:], correlation[:], xerr=dee_pulsed[:], yerr=correlation_error[:],
+                 marker='.', linestyle='', color=next(color), linewidth=1.1, markersize=3.5)
+    ax8.set_ylabel('Correlations')
+    ax8.set_xscale('log')
+
+    ax9.errorbar(ee_pulsed[:], lag[:], xerr=dee_pulsed[:], yerr=lag_error[:],
+                 marker='.', linestyle='', color=next(color), linewidth=1.1, markersize=3.5)
+    ax9.set_xlabel('E [keV]')
+    ax9.set_ylabel('Lags (phase units)')
+    ax9.set_xscale('log')
+
+    ax7.sharex(ax8)
+    ax9.sharex(ax8)
+
+    fig.savefig(namefig)
+
+    return fig
+
