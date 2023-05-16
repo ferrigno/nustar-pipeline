@@ -26,7 +26,26 @@ def log_subprocess_output(pipe):
 
 shell_cmd = 'timingsuite <timing_cmd.txt'
 
-
+mcmc_latex_dict = {
+    'poly_c0' : '$c_0$',
+    'poly_c1' : '$c_1$',
+    'poly_c2' : '$c_2$',
+    'poly_c3' : '$c_3$',
+    'poly_c4' : '$c_4$',
+    'poly_c5' : '$c_5$',
+    'poly_c6' : '$c_6$',
+    'poly_c7' : '$c_7$',
+    'g1_amplitude': '$A_\\mathrm{Fe}$',
+    'g1_center': '$E_\\mathrm{Fe}$',
+    'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
+    'gg1_amplitude': '$A_\\mathrm{Cyc}$',
+    'gg1_center': '$E_\\mathrm{Cyc}$',
+    'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
+    'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
+    'gg2_center': '$E_\\mathrm{Cyc2}$',
+    'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
+    'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
+}
 
 
 def run(cmd=shell_cmd):
@@ -1541,7 +1560,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
-                     stem='posterior'):
+                     stem='', high_part=True, latex_dict = mcmc_latex_dict, title=''):
     '''
     this function explore the posterior parameter space obtained with a previous fit
     using mcmc
@@ -1565,7 +1584,12 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         how many first step not to consider, default = 500
     plot_corner : BOOLEAN
         if the corner_plot has to be plotted
-
+    high_part : BOOLEAN
+        if True the latex labels interpret Gaussians as E_cyc, if False as E_Fe 
+    latex_dict :
+        a dictionary for formatting labels in latex (default is from the module)
+    title :
+        a title for the plot
     Returns
     -------
     explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
@@ -1584,9 +1608,25 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
                                 is_weighted=True, burn=hm_jump)
     if plot_corner:
-        emcee_plot = corner.corner(explore.flatchain, labels=explore.var_names, show_titles=True,
-                                   plot_datapoints=True,figsize = (16,16))
-        emcee_plot.savefig(stem+'_corner.pdf')
+        labels = []
+        for kk in explore.var_names:
+            try:
+                if high_part:
+                    labels.append(latex_dict[kk.replace('g','gg')] )
+                else:
+                    labels.append(latex_dict[kk])
+            except:
+                logger.info('%s not in the latex dictionary' % kk)
+                labels.append(kk)
+
+        emcee_plot = corner.corner(explore.flatchain, labels=labels, show_titles=True,
+                                   plot_datapoints=True,figsize = (16,16), title_fmt='.1e')
+        if title != '':                      
+            axes = emcee_plot.get_axes()
+            index_title = int(np.floor(np.sqrt(len(axes))/2.))
+            axes[index_title].set_title(title)
+        if stem != '':
+            emcee_plot.savefig(stem+'_corner.pdf')
 
     highest_prob = np.argmax(explore.lnprob)
     hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
@@ -2080,8 +2120,21 @@ def get_fourier_coeff(pulse, n=2):
     phi = np.angle(ff[1:n+1])/2/np.pi
     return a, phi
 
-def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False):
+def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1):
+    """ge uncertainty on Fourir coefficients
 
+    Args:
+        counts (numpy array): the counts
+        counts_err (numpy array): the count encertainties
+        n_simul (int, optional): how many bootstra simulation. Defaults to 1000.
+        use_poisson (bool, optional): Use Poisson statistics. Defaults to False.
+        n (int, optional): how many harmnonics. Defaults to 2.
+        debug (bool, optional): If making debug plots. Defaults to False.
+        margin (float, optional): option for the phase alignement, see phase_align. Defaults to 0.1.
+
+    Returns:
+        two numpy arrays: uncertainties on amplitudes and phases
+    """
     sim_a = []
     sim_phi = []
     
@@ -2099,7 +2152,7 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         y = np.array([x[i] for x in sim_a ])
         err_a[i] = np.std(y)
         y = np.array([x[i] for x in sim_phi ])
-        y = align_phases(y, debug=debug)
+        y = align_phases(y, debug=debug, margin=margin)
         err_phi[i] = np.std(y)
         
     return err_a, err_phi
@@ -2137,35 +2190,45 @@ def align_phases(y, nbins=20, debug=False, distance_factor=1.5, margin=0.1, labe
             ax.axvline(bins[ppp+1], color='red')
         if label is not None:
             ax.set_title(label)
+
+    out_method = logger.debug
+    if debug:
+        out_method = logger.info
             
-    logger.debug(label)
-    logger.debug(hist)
-    logger.debug(bins)
-    logger.debug('Peaks', peaks)
-    logger.debug(properties['prominences'])
+    out_method(label)
+    out_method(hist)
+    out_method(bins)
+    out_method('Peaks :')
+    out_method(peaks)
+    out_method(properties['prominences'])
         
     if (len(peaks) == 2):
         ind_division = int((peaks[0]+peaks[1])/2)
         if (peaks[0] > margin*nbins and peaks[0] < (1.-margin)*nbins ) or \
         (peaks[1] > margin*nbins and peaks[1] < (1.-margin)*nbins ) or \
-        np.fabs(bins[peaks[1]] - bins[peaks[0]]) < 0.5:
-            logger.debug("No phase shift for two peaks")
+        np.fabs(bins[peaks[1]] - bins[peaks[0]]) < 1./distance_factor:
+            out_method("%s %s %s %f", (peaks[0] > margin*nbins and peaks[0] < (1.-margin)*nbins ), \
+                       (peaks[1] > margin*nbins and peaks[1] < (1.-margin)*nbins ), \
+                        np.fabs(bins[peaks[1]] - bins[peaks[0]]) < 1./distance_factor,
+                        np.fabs(bins[peaks[1]] - bins[peaks[0]]))
+            out_method("%f %f", margin*nbins,(1-margin)*nbins)
+            out_method("No phase shift for two peaks")
             
         else:
             phase_division = bins[ind_division]
-            logger.debug(margin*nbins, (1-margin)*nbins)
-            logger.debug("two peaks, phase_Division %f" % phase_division)
+            out_method("%f %f", margin*nbins,(1-margin)*nbins)
+            out_method("two peaks, phase_Division %f" % phase_division)
             y[y>phase_division]-=1.
     elif len(peaks) == 1:
         if peaks[0] < margin*nbins:
             phase_division = bins[int((0.9-margin)*nbins)]
-            logger.debug("Phase_division minus %f"  % phase_division)
-            logger.debug(np.sum(y>phase_division))
+            out_method("Phase_division minus %f"  % phase_division)
+            out_method(np.sum(y>phase_division))
             y[y>phase_division]-=1
         if peaks[0]>(1-margin)*nbins:
             phase_division = bins[int((0.1+margin)*nbins)]
-            logger.debug("Phase_division plus %f " % phase_division)
-            logger.debug(np.sum(y>phase_division))
+            out_method("Phase_division plus %f " % phase_division)
+            out_method(np.sum(y>phase_division))
             y[y<phase_division]+=1
             
     return y
@@ -2368,7 +2431,8 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     return lag, np.array(correlation)
 
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100,
-                            use_poisson=False, Feline = [], Ecycl = [], n_to_fit=3, debug_plot=False, stem=None, title=''):
+                            use_poisson=False, Feline = None, Ecycl = None, n_to_fit=3, debug_plot=False, stem=None, title='',
+                            margin=0.1, debug_indexes=[], distance_factor=1.5):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
@@ -2379,9 +2443,12 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         n_simul (int, optional): number of simulations to compute the error. Defaults to 100.
         use_poisson (bool, optional): If using Poisson error. Defaults to False.
         n_to_fit (int, optional): number of bins to fit the peak on each side of the maximum cross correlation. Defaults to 3.
-        debug_plot (bool, optional): if making debug plots. Defaults to False.
+        debug_plot (bool, optional): if making debug plots for correlation. Defaults to False.
         stem (_type_, optional): If not nome, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
         title (str, optional): Title of the plot. Defaults to ''.
+        margin (float, optional): parameter to realign phases, see align_phases
+        ditance_factor (float, optional): parameter to realign phases, see align_phases
+        debug_indexes (list, ptional): indexes to perform debug output for phase_align. Defaults to [].
 
     Raises:
         ValueError: Value Error if the energy scale does not match the matrix when plotting
@@ -2400,11 +2467,18 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             fake_pp = random.poisson(pp)
         else:
             fake_pp = random.normal(pp, dpp)
-
-        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit)#, plot=debug_plot)
+        debug = False
+        if i in debug_indexes:
+            debug=True
+        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit, plot= (debug_plot & debug))
+    
     
     for i in range(fake_lags.shape[1]):
-        fake_lags[:,i] = align_phases(fake_lags[:,i], debug=debug_plot, label='%.1f kev' % (ee_pulsed[i]))
+        debug = False
+        if i in debug_indexes:
+            debug=True
+        fake_lags[:,i] = align_phases(fake_lags[:,i], debug=debug, label='%.1f kev' % (ee_pulsed[i]), margin=margin, 
+                                      distance_factor=distance_factor )
         
     
     lag_errors = np.std(fake_lags, 0)
@@ -2446,10 +2520,11 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
         col2 = next(cc)
-        ax1.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
-        ax2.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
+        if Ecycl is not None and len(Ecycl) > 0:
+            ax1.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
+            ax2.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
 
-    if Feline is not None:
+    if Feline is not None and len(Ecycl) > 0:
         col2 = next(cc)
         ax1.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
         ax2.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
@@ -2498,27 +2573,6 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
         out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
     out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
     return out_dict
-
-mcmc_latex_dict = {
-    'poly_c0' : '$c_0$',
-    'poly_c1' : '$c_1$',
-    'poly_c2' : '$c_2$',
-    'poly_c3' : '$c_3$',
-    'poly_c4' : '$c_4$',
-    'poly_c5' : '$c_5$',
-    'poly_c6' : '$c_6$',
-    'poly_c7' : '$c_7$',
-    'g1_amplitude': '$A_\\mathrm{Fe}$',
-    'g1_center': '$E_\\mathrm{Fe}$',
-    'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
-    'gg1_amplitude': '$A_\\mathrm{Cyc}$',
-    'gg1_center': '$E_\\mathrm{Cyc}$',
-    'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
-    'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
-    'gg2_center': '$E_\\mathrm{Cyc2}$',
-    'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
-    'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
-}
 
 
 
