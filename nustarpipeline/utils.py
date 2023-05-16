@@ -1549,7 +1549,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
-                     stem='posterior', high_part=True, latex_dict = mcmc_latex_dict):
+                     stem='', high_part=True, latex_dict = mcmc_latex_dict, title=''):
     '''
     this function explore the posterior parameter space obtained with a previous fit
     using mcmc
@@ -1577,6 +1577,8 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         if True the latex labels interpret Gaussians as E_cyc, if False as E_Fe 
     latex_dict :
         a dictionary for formatting labels in latex (default is from the module)
+    title :
+        a title for the plot
     Returns
     -------
     explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
@@ -1607,8 +1609,13 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
                 labels.append(kk)
 
         emcee_plot = corner.corner(explore.flatchain, labels=labels, show_titles=True,
-                                   plot_datapoints=True,figsize = (16,16))
-        emcee_plot.savefig(stem+'_corner.pdf')
+                                   plot_datapoints=True,figsize = (16,16), title_fmt='.1e')
+        if title != '':                      
+            axes = emcee_plot.get_axes()
+            index_title = int(np.floor(np.sqrt(len(axes))/2.))
+            axes[index_title].set_title(title)
+        if stem != '':
+            emcee_plot.savefig(stem+'_corner.pdf')
 
     highest_prob = np.argmax(explore.lnprob)
     hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
