@@ -1394,7 +1394,7 @@ def plot_pf(ee_pulsed, dee_pulsed,
 
     ax1.legend(loc='upper left')
     ax1.set_xscale(scale)
-    ax2.set_xlabel('E (keV)')
+    ax2.set_xlabel('E [keV]')
     ax1.set_ylabel(ylabel)
     ax1.set_ylim(y_lim)
     #ax1.set_xlim(x_lim)
@@ -2633,14 +2633,14 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
     else:
         ind = include_index
 
-    axis1.set_title('1st Harmonic')
+    axis1.set_title('1$^\\mathrm{st}$ Harmonic')
 
     axis1.errorbar(energy[0][ind], a1[0][ind], xerr=energy[1][ind], yerr=a1[1][ind], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5 )
     axis3.errorbar(energy[0][ind], phi1[0][ind], xerr=energy[1][ind], yerr=phi1[1][ind], linestyle='', marker='.',color=next(color),linewidth= 1.1,markersize =3.5)
     axis2.errorbar(energy[0][ind], a2[0][ind], xerr=energy[1][ind], yerr=a2[1][ind], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
     axis4.errorbar(energy[0][ind], phi2[0][ind], xerr=energy[1][ind], yerr=phi2[1][ind], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
 
-    axis2.set_title('2nd Harmonic')
+    axis2.set_title('2$\\mathrm{nd}$ Harmonic')
     axis4.set_ylabel('$\phi_2$')
     axis2.set_ylabel('$A_2$')
     axis3.set_ylabel('$\phi_1$')
@@ -2669,10 +2669,25 @@ def plot_energies(axes,feline,ecycl):
     if feline is not None:
         axes.axvspan(feline[0] - feline[1], feline[0] + feline[1], alpha=0.5, color=col_fe)
 
+latex_figure='''\\begin{figure*}
+    \centering
+    \includegraphics[width=1.0\linewidth]{%s}
+    \caption{Pulse profile main properties for %s. 
+    \emph{Panel (a)}: the pulse fraction (green points) and its best-fit model (solid lines), 
+     polynomial functions are also shown.
+    \emph{Panel (b)}: fit residuals.
+    \emph{Panels (c--f)}: phases and amplitudes of the first ($A_1$, $\phi_1$) and second ( $A_2$, $\phi_2$) harmonics. Vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulse fraction.
+    \emph{Panel (g)}: Color-map representation of the pulse profiles as function of energy. In each bin,  we have normalized the pulse by subtracting the average and dividing by the standard deviation. Thin lines represent 100 equally spaced contours.
+    \emph{Panel (h)}: the cross correlation between the pulse profile in each energy band and the average profile. 
+    \emph{Panel (i)}: the corresponding phase lag. Colored vertical bands are as for panels (d--f).
+    }
+    \label{fig:%s}
+\end{figure*}'''
+
 def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_frac_in, 
                    e_turn, pulsed_fit_low, pulsed_fit_high, noFe, forced_gaussian_centroids,
                    correlation_in, correlation_error_in,lag_in,lag_error_in,a1,phi1,a2,phi2,feline,ecycl,stem='', title='',
-                   ind_selected=None, scale='linear',mark_panels = False):
+                   ind_selected=None, scale='linear',mark_panels = True, source=''):
 
 
     if ind_selected is None:
@@ -2760,38 +2775,45 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
     #print(len(ee_pulsed), len(correlation), len(dee_pulsed), len(correlation_error))
     ax8.errorbar(ee_pulsed, correlation, xerr=dee_pulsed, yerr=correlation_error,
                  marker='.', linestyle='', color=next(color), linewidth=1.1, markersize=3.5)
-    ax8.set_ylabel('Correlations')
+    ax8.set_ylabel('Correlation')
     ax8.set_xscale(scale)
 
     ax9.errorbar(ee_pulsed, lag, xerr=dee_pulsed, yerr=lag_error,
                  marker='.', linestyle='', color=next(color), linewidth=1.1, markersize=3.5)
     ax9.set_xlabel('E [keV]')
-    ax9.set_ylabel('Lags (phase units)')
+    ax9.set_ylabel('Lags [phase units]')
     ax9.set_xscale(scale)
     for el in (ax8,ax9):
         plot_energies(el,feline,ecycl)
 
-
     ax7.sharex(ax8)
     ax9.sharex(ax8)
     if mark_panels:
-        ax1.text(0.95, 0.95, '(' + string.ascii_lowercase[0] + ')', horizontalalignment='right',
-                         verticalalignment='top', transform=ax1.transAxes,
-                         bbox=dict(facecolor='none', edgecolor='none', pad=1.0))
-        ax3.text(0.15, 0.95, '(' + string.ascii_lowercase[1] + ')', horizontalalignment='right',
-                         verticalalignment='top',transform=ax3.transAxes,
-                         bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
-        ax5.text(0.15, 0.95, '(' + string.ascii_lowercase[2] + ')', horizontalalignment='right',
-                         verticalalignment='top',transform=ax4.transAxes,
-                         bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
-        ax8.text(0.15, 0.95, '(' + string.ascii_lowercase[3] + ')', horizontalalignment='right',
-                 verticalalignment='top', transform=ax8.transAxes,
-                 bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
-        ax9.text(0.15, 0.95, '(' + string.ascii_lowercase[4] + ')', horizontalalignment='right',
-                 verticalalignment='top', transform=ax9.transAxes,
-                 bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
+        posy=0.95
+        for i, ax in enumerate([ax1, ax2, ax3,ax5, ax4, ax6, ax7, ax8,ax9]):
+            posx=0.15
+            pad=3.0
+            if i <= 1:
+                posx=0.95
+                pad=1.0
+
+            ax.text(posx, posy, '(' + string.ascii_lowercase[i] + ')', horizontalalignment='right',
+                            verticalalignment='top', transform=ax.transAxes,
+                            bbox=dict(facecolor='none', edgecolor='none', pad=pad))
+    from matplotlib import ticker        
+    for ax in [ax2, ax5, ax6, ax9]:
+        ax.set_xticks([ 4, 8, 10, 20, 40])
+        ax.xaxis.set_major_formatter(matplotlib.ticker.ScalarFormatter())
+        ax.xaxis.set_major_formatter(ticker.FormatStrFormatter("%.0f"))
+        ax.set_xlim([ee_pulsed[ind_selected][0]-dee_pulsed[ind_selected][0]-0.2,
+                     ee_pulsed[ind_selected][-1]+dee_pulsed[ind_selected][-1]+2])
+        
+
 
     fig.savefig(stem+'_summary_plot.pdf')
+
+    print(latex_figure % (stem+'_summary_plot.pdf', source, stem+'_summary_plot'))
+
     #format_axes(fig)
     return fig
 
