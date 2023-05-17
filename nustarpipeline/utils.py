@@ -2649,28 +2649,25 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
 
     axis3.set_xlabel('E [keV]')
     axis4.set_xlabel('E [keV]')
-
-
-    col2 = next(color)
-    if Ecycl is not None:
-        for [aa, bb] in ax[:][:]:
-            aa.set_xscale(scale)
-            bb.set_xscale(scale)
-            aa.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
-            bb.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
-
-    if Feline is not None:
-        col2 = next(color)
-        for [aa, bb] in ax[:][:]:
-            aa.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
-            bb.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
-
+    for [aa, bb] in ax[:][:]:
+        aa.set_xscale(scale)
+        bb.set_xscale(scale)
+        plot_energies(aa, Feline, Ecycl)
+        plot_energies(bb, Feline, Ecycl)
 
     #plt.show()
     if stem is not None:
         plt.savefig(stem+'plot_all.pdf')
     return plt.gcf()
 
+def plot_energies(axes,feline,ecycl):
+    colors = plt.cm.viridis(np.linspace(0,1,7))
+    col_e = colors[4]
+    col_fe = colors[5]
+    if ecycl is not None:
+        axes.axvspan(ecycl[0] - ecycl[1], ecycl[0] + ecycl[1], alpha=0.5, color=col_e)
+    if feline is not None:
+        axes.axvspan(feline[0] - feline[1], feline[0] + feline[1], alpha=0.5, color=col_fe)
 
 def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_frac_in, 
                    e_turn, pulsed_fit_low, pulsed_fit_high, noFe, forced_gaussian_centroids,
@@ -2771,16 +2768,9 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
     ax9.set_xlabel('E [keV]')
     ax9.set_ylabel('Lags (phase units)')
     ax9.set_xscale(scale)
-       
-    if ecycl is not None:
-        col2 = next(color)
-        ax8.axvspan(ecycl[0] - ecycl[1], ecycl[0] + ecycl[1], alpha=0.5, color=col2)
-        ax9.axvspan(ecycl[0] - ecycl[1], ecycl[0] + ecycl[1], alpha=0.5, color=col2)
+    for el in (ax8,ax9):
+        plot_energies(el,feline,ecycl)
 
-    if feline is not None:
-        col2 = next(color)
-        ax8.axvspan(feline[0] - feline[1], feline[0] + feline[1], alpha=0.5, color=col2)
-        ax9.axvspan(feline[0] - feline[1], feline[0] + feline[1], alpha=0.5, color=col2)
 
     ax7.sharex(ax8)
     ax9.sharex(ax8)
