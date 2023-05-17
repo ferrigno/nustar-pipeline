@@ -2675,7 +2675,7 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
 def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_frac_in, 
                    e_turn, pulsed_fit_low, pulsed_fit_high, noFe, forced_gaussian_centroids,
                    correlation_in, correlation_error_in,lag_in,lag_error_in,a1,phi1,a2,phi2,feline,ecycl,stem='', title='',
-                   ind_selected=None, scale='linear'):
+                   ind_selected=None, scale='linear',mark_panels = False):
 
 
     if ind_selected is None:
@@ -2705,16 +2705,19 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
     plt.rc('figure', titlesize=BIGGER_SIZE)  # fontsize of the figure title
 
     from matplotlib.gridspec import GridSpec
+    import string
     color = iter(plt.cm.viridis(np.linspace(0, 1, 4)))
     fig = plt.figure(figsize=(11.69,8.27))
     fig.suptitle(title)
 
     def format_axes(fig):
-        for ax in fig.axes:
+        #for ax in fig.axes:
             # ax.text(0.5, 0.5, "ax%d" % (i+1), va="center", ha="center")
-            ax.tick_params(labelbottom=False, labelleft=True)
+            #ax.tick_params(labelbottom=False, labelleft=True)
         ax10.tick_params(labelbottom=False, labelleft=False)
         # ax2.set_rcParams(bottom = 0.2)
+
+
 
     gs = GridSpec(19, 20, figure=fig, hspace=0.0, wspace=1.5)
 
@@ -2781,8 +2784,24 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
 
     ax7.sharex(ax8)
     ax9.sharex(ax8)
+    if mark_panels:
+        ax1.text(0.95, 0.95, '(' + string.ascii_lowercase[0] + ')', horizontalalignment='right',
+                         verticalalignment='top', transform=ax1.transAxes,
+                         bbox=dict(facecolor='none', edgecolor='none', pad=1.0))
+        ax3.text(0.15, 0.95, '(' + string.ascii_lowercase[1] + ')', horizontalalignment='right',
+                         verticalalignment='top',transform=ax3.transAxes,
+                         bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
+        ax5.text(0.15, 0.95, '(' + string.ascii_lowercase[2] + ')', horizontalalignment='right',
+                         verticalalignment='top',transform=ax4.transAxes,
+                         bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
+        ax8.text(0.15, 0.95, '(' + string.ascii_lowercase[3] + ')', horizontalalignment='right',
+                 verticalalignment='top', transform=ax8.transAxes,
+                 bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
+        ax9.text(0.15, 0.95, '(' + string.ascii_lowercase[4] + ')', horizontalalignment='right',
+                 verticalalignment='top', transform=ax9.transAxes,
+                 bbox=dict(facecolor='none', edgecolor='none', pad=3.0))
 
     fig.savefig(stem+'_summary_plot.pdf')
-
+    #format_axes(fig)
     return fig
 
