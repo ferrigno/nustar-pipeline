@@ -2704,7 +2704,7 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
     from matplotlib.gridspec import GridSpec
     import string
     color = iter(plt.cm.viridis(np.linspace(0, 1, 4)))
-    fig = plt.figure(figsize=(9,7))
+    fig = plt.figure(figsize=(11.69,8.27))
     fig.suptitle(title)
 
     def format_axes(fig):
