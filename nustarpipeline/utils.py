@@ -2620,6 +2620,32 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
     out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
     return out_dict
 
+def merge_dicts(out_name, dict_list, patterns):
+    """Merge dictionaries of parameters
+
+    Args:
+        out_name (str): key of output dictionary
+        dict_list (list): list of dictionaries to merge
+        patterns (list): list of strings with patterns to merge
+
+    Returns:
+        dict: the merged dictionary
+    """    
+    
+    new_dict = {out_name: {}}
+    for dd in dict_list:
+        for k1, i1 in dd.items():
+            #new_dict[out_name].update(i1)
+            # print(i1)
+            for kk in i1.keys():
+                include = False
+                for pp in patterns:
+                    if pp in kk:
+                        include = True
+                if include:
+                    new_dict[out_name].update({kk: i1[kk]})
+    return new_dict
+
 def literature_to_dict(dict_name, fe=None, cyc=None):
     """It is a utility to format the manual literature input into a dictionary to be used to dump the latex table
 
