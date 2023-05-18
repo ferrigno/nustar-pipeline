@@ -2757,6 +2757,9 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
     cs = plot_harmonics_all(np.array([ee_pulsed,dee_pulsed]), a1 , phi1, a2, phi2, Feline = feline, Ecycl =ecycl , title=title,
                                   stem=None, axis1=ax3,
                                   axis2=ax4, axis3=ax5, axis4=ax6, scale=scale)
+    ax3.sharex(ax5)
+    ax4.sharex(ax6)
+    
 
     # matrix, lag, corrs
     ax7 = fig.add_subplot(gs[2:7, 13:19])
