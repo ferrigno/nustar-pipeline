@@ -2620,6 +2620,55 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
     out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
     return out_dict
 
+def literature_to_dict(dict_name, fe=None, cyc=None):
+    """It is a utility to format the manual literature input into a dictionary to be used to dump the latex table
+
+    Args:
+        dict_name (str): name of the dictionary key
+        fe (list): List with values for Fe line paramters 
+            e.g. iron_line  = [[6.79, 0.04, 0.04], [0.16, 0.06, 0.06] , [31, 6, 6], ‘gaus’]
+            if None it skips
+        cyc (list): List with values for Fe line paramters 
+            e.g. cyclotron_line  = [[37.9, -0.15, 0.15], [6.0, -0.3, +0.3] , [23, -0.9, 0.9], ‘gabs’]
+            if None it skips
+
+    Returns:
+        dict: dictionary with formatted parameters
+    """    
+    out_dict = { dict_name : {} }
+    def get_values(en):
+        if len(en) > 1:
+            x = float(en[0])
+            x_l = x - np.abs(float(en[1]))
+            x_h = x + np.abs(float(en[2]))
+            
+            val = [x, x_l, x_h ]
+        else:
+            x = float(en)
+            val = [x, x, x ]
+        return val
+    
+    def get_para(pp, cyc_flag=True):
+        base_name = 'g1_'
+        tmp_dict = {base_name+'center': pp[0],
+                    base_name+'sigma': pp[1],
+                    base_name+'amplitude': pp[2]}
+        para_dict = {}
+        for kk, ii in tmp_dict.items():        
+
+            if cyc_flag:
+                kk = kk.replace('g', 'gg')
+            val = get_values(ii)
+            para_dict.update({kk: val})
+        return para_dict
+    if fe is not None:
+        out_dict[dict_name].update(get_para(fe, False))
+    if cyc is not None:
+        out_dict[dict_name].update(get_para(cyc, True))
+
+    return out_dict
+    
+
 
 
 def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, title = None, stem = None,
