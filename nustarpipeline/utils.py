@@ -2814,8 +2814,9 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
 
 
     fig.savefig(stem+'_summary_plot.pdf')
-
-    print(latex_figure % (stem+'_summary_plot.pdf', source, stem+'_summary_plot'))
+    tmp = stem+'_summary_plot.pdf'
+    out_str = tmp.split('/')[-1]
+    print(latex_figure % (out_str, source, out_str.replace('.pdf','')))
 
     #format_axes(fig)
     return fig
