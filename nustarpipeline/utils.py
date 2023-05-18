@@ -1345,13 +1345,17 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     else:
         pulsed_fit_high = None
 
-    plot_pf(ee_pulsed, dee_pulsed, 
+    global_fig = plot_pf(ee_pulsed, dee_pulsed, 
             pulsed_frac, dpulsed_frac, 
             e_turn, pulsed_fit_low, pulsed_fit_high, 
             noFe, 
             forced_gaussian_centroids,
             ylabel=ylabel, y_lim=y_lim,
             title=title, ax1=ax1, ax2=ax2)
+    
+    if save_plot:
+        global_fig.savefig(stem+'pulsed_fitted.pdf')
+
     return pulsed_fit_low, pulsed_fit_high, e_turn
 
 def plot_pf(ee_pulsed, dee_pulsed, 
@@ -1361,6 +1365,28 @@ def plot_pf(ee_pulsed, dee_pulsed,
             forced_gaussian_centroids,
             ylabel='PF', y_lim=[-0.1, 1.1],
             title=None, ax1=None, ax2=None, scale='linear'):
+    """Utility function to plot the pulsed fraction
+
+    Args:
+        ee_pulsed (numpy array): energy grid
+        dee_pulsed (numpy array):  energy grid uncertainties
+        pulsed_frac (numpy array): pulse fraction 
+        dpulsed_frac (numpy array): pulse fraction uncertainties
+        e_turn (float): energy that divides the two regimes
+        pulsed_fit_low (OBJ): spectral fit results (low part)
+        pulsed_fit_high (OBJ): spectral fit results (high part, can be None)
+        noFe (bool): if Iron line is fitted
+        forced_gaussian_centroids (list): initial values for the Gaussian values
+        ylabel (str, optional): y-axis label. Defaults to 'PF'.
+        y_lim (list, optional): y-axis limits. Defaults to [-0.1, 1.1].
+        title (_type_, optional): plot title. Defaults to None.
+        ax1 (_type_, optional): axis to draw the PF (if None it makes a new figure). Defaults to None.
+        ax2 (_type_, optional): axis to draw residuals (if None it makes a new figure). Defaults to None.
+        scale (str, optional): x-axis scale. Defaults to 'linear'.
+
+    Returns:
+        OBJ: the current figure instance
+    """    
 
     if e_turn > 0:
         ind_low = ee_pulsed <= e_turn
@@ -2596,7 +2622,7 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
 
 
 
-def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log', title = None, stem = None,
+def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, title = None, stem = None,
                        axis1 = None, axis2 = None, axis3 = None, axis4 = None, include_index = None, scale='log'):
     """ final visual results of the analysis performed on the harmonics
     Args:
@@ -2605,10 +2631,21 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
         phi1: np.2d-array: phases, dphases first harmonics
         a2: np.2d-array amplitude, damplitude first harmonics
         phi2: np.2d-array: phases, dphases first harmonics
-
+        Feline (list (2 el)): _description_
+        Ecycl (list (2 el)): _description_
+        title (_type_, optional): Figure. Defaults to None.
+        stem (_type_, optional): PRefix for output file. Defaults to None.
+        axis1 (_type_, optional): a1 axis. Defaults to None. Defaults to None to create a new figure.
+        axis2 (_type_, optional): phi2 axis. Defaults to None. Defaults to None to create a new figure.
+        axis3 (_type_, optional): A2 axis. Defaults to None. Defaults to None to create a new figure.
+        axis4 (_type_, optional): phi2 axis. Defaults to None. Defaults to None to create a new figure.
+        include_index (_type_, optional): index to select data. Defaults to None and takes all
+        scale (str, optional): X-axis scale. Defaults to 'log'.
 
     Returns:
-    """
+        OBJ: current figure instance
+    """    
+
     # 
 
     if axis1 is None or axis2 is None or axis3 is None or axis4 is None:
@@ -2661,6 +2698,14 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, xscale = 'log
     return plt.gcf()
 
 def plot_energies(axes,feline,ecycl):
+    """It plots vertical shaded bars on axes with fixed colors
+        Just a utility
+
+    Args:
+        axes (list): list of axes to use
+        feline (list (2 el)): central value and semi-width
+        ecycl (list (2 el)): central value and semi-width
+    """    
     colors = plt.cm.viridis(np.linspace(0,1,7))
     col_e = colors[4]
     col_fe = colors[5]
@@ -2689,7 +2734,32 @@ def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_fr
                    correlation_in, correlation_error_in,lag_in,lag_error_in,a1,phi1,a2,phi2,feline,ecycl,stem='', title='',
                    ind_selected=None, scale='linear',mark_panels = True, source=''):
 
+    """This function makes a global summary plot. It should be run at the end of the notebook as in the example below.
+       Not for general purpose.
+    
+if pulsed_fit_high is not None:
+    e_iron = [pulsed_fit_low.best_values['g1_center'],   pulsed_fit_low.best_values['g1_sigma'] ]
+    e_cyc = [pulsed_fit_high.best_values['g1_center'] ,  pulsed_fit_high.best_values['g1_sigma']]
+else:
+    e_iron = [pulsed_fit_low.best_values['g1_center'] ,  pulsed_fit_low.best_values['g1_sigma']]
 
+
+_=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
+                       pulsed_frac,dpulsed_frac,
+                   e_change, pulsed_fit_low, pulsed_fit_high, noFe, None,
+                   correlation, correlation_error,lag,lag_error,
+                    np.array([As,dAs]) ,
+                     np.array([phi0, dphases]) ,
+                     np.array([A2s, dA2s]),
+                     np.array([phi0_2,dphases2]),
+                     e_iron,e_cyc,
+                       stem = output_dir_figures+'/'+source.replace(' ','_')+obsid,
+                       title=source + ' ' + obsid,
+                  ind_selected=ind_selected, scale='log', source=source + ' in OBSID ' + obsid )
+
+    Returns:
+        OBJ: The current figure instance
+    """        
     if ind_selected is None:
         ind_selected = range(len(ee_pulsed_in))
     
