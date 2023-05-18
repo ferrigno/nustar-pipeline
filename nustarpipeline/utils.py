@@ -2677,7 +2677,7 @@ def plot_harmonics_all(energy, a1 , phi1, a2, phi2, Feline, Ecycl, title = None,
     axis2.errorbar(energy[0][ind], a2[0][ind], xerr=energy[1][ind], yerr=a2[1][ind], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
     axis4.errorbar(energy[0][ind], phi2[0][ind], xerr=energy[1][ind], yerr=phi2[1][ind], linestyle='', marker='.', color=next(color),linewidth= 1.1,markersize =3.5)
 
-    axis2.set_title('2$\\mathrm{nd}$ Harmonic')
+    axis2.set_title('2$^\\mathrm{nd}$ Harmonic')
     axis4.set_ylabel('$\phi_2$')
     axis2.set_ylabel('$A_2$')
     axis3.set_ylabel('$\phi_1$')
