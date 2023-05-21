@@ -1947,13 +1947,23 @@ def pf_rms_counts(x,dx, background=None, background_error=None):
     return pf_rms_cts
 
 
-def pulse_fraction_from_data_min_max(x,dx):
+def pulse_fraction_from_data_min_max(x,dx, background=None, background_error=None):
 
     i_min = np.argmin(x)
     i_max = np.argmax(x)
-    tmp1 = (x[i_min]+x[i_max])
-    pulsed_frac = (x[i_max] - x[i_min]) / tmp1
-    dpulsed_frac = 2*np.sqrt((x[i_max]/tmp1**2)**2 * dx[i_max]**2 + (x[i_min]/tmp1**2)**2 * dx[i_min]**2)
+    x_min = x[i_min]
+    x_max = x[i_max]
+    dx_min = dx[i_min]
+    dx_max = dx[i_max]
+    if background is not None:
+        x_min -= background[i_min]
+        x_max -= background[i_max]
+        dx_min = np.sqrt(background_error[i_min] **2 + dx_min **2)
+        dx_max = np.sqrt(background_error[i_max] **2 + dx_max **2)
+        
+    tmp1 = (x_min + x_max)
+    pulsed_frac = (x_max - x_min) / tmp1
+    dpulsed_frac = 2*np.sqrt((x_max/tmp1**2)**2 * dx_max**2 + (x_min/tmp1**2)**2 * dx_min**2)
 
     return pulsed_frac, dpulsed_frac
 import matplotlib.cm
@@ -2635,8 +2645,6 @@ def merge_dicts(out_name, dict_list, patterns):
     new_dict = {out_name: {}}
     for dd in dict_list:
         for k1, i1 in dd.items():
-            #new_dict[out_name].update(i1)
-            # print(i1)
             for kk in i1.keys():
                 include = False
                 for pp in patterns:
