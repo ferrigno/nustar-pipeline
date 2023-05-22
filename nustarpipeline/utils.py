@@ -45,6 +45,7 @@ mcmc_latex_dict = {
     'gg2_center': '$E_\\mathrm{Cyc2}$',
     'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
     'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
+    'cstat_high' : '$\\chi^2_{\\mathrm{red},\\dagger}$/d.o.f.',
 }
 
 
@@ -2627,7 +2628,10 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
         else:
             key_name = kk
         out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
-    out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
+    if high_part:
+        out_dict[dict_name].update({'cstat_high' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
+    else:
+        out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
     return out_dict
 
 def merge_dicts(out_name, dict_list, patterns):
