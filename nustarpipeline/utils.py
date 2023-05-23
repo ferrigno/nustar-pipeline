@@ -46,6 +46,9 @@ mcmc_latex_dict = {
     'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
     'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
     'cstat_high' : '$\\chi^2_{\\mathrm{red},\\dagger}$/d.o.f.',
+    'e_turn' : '$e_\\mathrm{sep}$',
+    'deg_low' : '$n_\\mathrm{pol}^\\mathrm{(lo)}$',
+    'deg_high' : '$n_\\mathrm{pol}^\\mathrm{(hi)}$',
 }
 
 
@@ -756,13 +759,6 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
             run()
             shutil.copy('%s%s_TPHASE.fits' % (tt, unit), '%s%s_TPHASE_%03d.fits' % (tt, unit, n_bins))
 
-
-
-
-
-
-
-
 def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix, min_s_n = 50, only_pulsed=False, use_counts=False, background_matrix=None, flip = False):
     '''
 
@@ -1061,7 +1057,88 @@ def subtract_background(a0, background, background_error):
         logger.warning('Zero background level')
     return a0_out
 
-def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', output_file=None, force_recompute=False,
+def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True,
+               margin=0.5, debug=True, distance_factor=2, output_figure_file=None, 
+               output_file=None, read=False):
+    
+    if output_file is not None and read is True:
+        if os.path.isfile(output_file):
+            ee_pulsed, dee_pulsed, \
+            As, dAs, phases, dphases, \
+            A2s, dA2s, phases2, dphases2 =  np.loadtxt(output_file, unpack=True, skiprows=1)
+            return As, dAs, phases, dphases, A2s, dA2s, phases2, dphases2
+        else:
+            logger.warning(f'{output_file} is not a file, recomputing phases')
+
+
+    phases=[]
+    dphases=[]
+    phases2=[]
+    dphases2=[]
+
+    As =[]
+    dAs = []
+    A2s = []
+    dA2s = []
+
+    
+    for i in ind_selected:
+        y=pp[i,:]
+        dy=dpp[i,:]
+        A,phi = get_fourier_coeff(y)
+        dA, dphi = get_fourier_coeff_error(y, dy)
+        phases.append(phi[0])
+        dphases.append(dphi[0])
+        phases2.append(phi[1])
+        dphases2.append(dphi[1])
+        As.append(A[0])
+        dAs.append(dA[0])
+        A2s.append(A[1])
+        dA2s.append(dA[1])
+
+
+    phi0=align_phases(np.array(phases))
+    phi0_2=align_phases(np.array(phases2),margin=margin, debug=debug, distance_factor=distance_factor)
+
+    if output_file is not None:
+        with open(output_file, 'w') as out:
+            out.write('e de A1 dA1 phi1 pdhi1 A2 dA2 phi2 dphi2\n')
+            for i in ind_selected:
+                out.write( '%e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
+                                                    As[i], dAs[i], phi0[i], dphases[i],
+                                                    A2s[i], dA2s[i], phi0_2[i], dphases2[i]) )
+            
+
+
+
+    if plot and ee_pulsed is not None and dee_pulsed is not None:
+        color = iter(plt.cm.viridis(np.linspace(0, 1, 5)))
+        fig,ax = plt.subplots(2,2, sharex=True,figsize=(8,6))
+        ax[0][0].errorbar(ee_pulsed[ind_selected], phi0, xerr=dee_pulsed[ind_selected], 
+                        yerr=dphases, linestyle='', marker='.',color=next(color))
+        ax[0][0].set_ylabel('$\phi_1$')
+        ax[1][0].errorbar(ee_pulsed[ind_selected], As, xerr=dee_pulsed[ind_selected], 
+                        yerr=dAs, linestyle='', marker='.',color=next(color))
+        ax[1][0].set_ylabel('$A_1$')
+        ax[0][1].errorbar(ee_pulsed[ind_selected], phi0_2, xerr=dee_pulsed[ind_selected], 
+                        yerr=dphases2, linestyle='', marker='.',color=next(color))
+        ax[0][1].set_ylabel('$\phi_2$')
+        ax[1][1].errorbar(ee_pulsed[ind_selected], A2s, xerr=dee_pulsed[ind_selected], 
+                        yerr=dA2s, linestyle='', marker='.',color=next(color))
+        ax[1][1].set_ylabel('$A_2$')
+        #fig.tight_layout()
+        plt.subplots_adjust(left=None, bottom=None, right=None, top=None, wspace=0.4, hspace=None)
+        for aa in ax[1][:]:
+            aa.set_xlabel('Energy [keV]')
+            aa.set_xscale('log')
+        if output_figure_file is not None:
+            plt.savefig(output_figure_file)
+        
+    
+    return np.array(As), np.array(dAs), np.array(phi0), np.array(dphases), \
+            np.array(A2s), np.array(dA2s), np.array(phi0_2), np.array(dphases2)
+
+def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', output_file=None, read_pf=False,
                         pp_back=None, dpp_back=None, n_harms=1, verbose=False, level=5e-2, 
                         use_poisson=True, statistics='cstat', plot=False):
     """ this functions is made to be a wrapper of different 
@@ -1074,7 +1151,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
         dpp (_type_): _description_
         method_calc_rms (str, optional): _description_. Defaults to 'adaptive'.
         output_file (_type_, optional): _description_. Defaults to None.
-        force_recompute (bool, optional): _description_. Defaults to False.
+        read_pf (bool, optional): _description_. Defaults to False.
 
     Returns:
        
@@ -1084,11 +1161,13 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
                3. Figure in pdf
 
     """
-    if output_file is not None:
-        filename = output_file
-        if os.path.isfile(filename) and (force_recompute is False):
-            ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac = np.loadtxt(filename, unpack=True, skiprows=1)
+
+    if output_file is not None and read_pf is True:
+        if os.path.isfile(output_file):
+            ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac = np.loadtxt(output_file, unpack=True, skiprows=1)
             return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
+        else:
+            logger.warning(f'{output_file} is not present, recomputing the pulsed fraction')
 
     ee_pulsed=(e_max+e_min)/2.
     dee_pulsed=(e_max-e_min)/2.
@@ -1746,13 +1825,15 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
                 labels.append(kk)
 
         emcee_plot = corner.corner(explore.flatchain, labels=labels, show_titles=True,
-                                   plot_datapoints=True,figsize = (16,16), title_fmt='.1e')
+                                   plot_datapoints=False,figsize = (16,16), title_fmt='.1e')
         if title != '':                      
             axes = emcee_plot.get_axes()
             index_title = int(np.floor(np.sqrt(len(axes))/2.))
             axes[index_title].set_title(title)
         if stem != '':
             emcee_plot.savefig(stem+'_corner.pdf')
+    else:
+        emcee_plot = None
 
     highest_prob = np.argmax(explore.lnprob)
     hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
@@ -2572,8 +2653,9 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     return lag, np.array(correlation)
 
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100,
-                            use_poisson=False, Feline = None, Ecycl = None, n_to_fit=3, debug_plot=False, stem=None, title='',
-                            margin=0.1, debug_indexes=[], distance_factor=1.5):
+                            use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
+                            margin=0.1, debug_indexes=[], distance_factor=1.5,
+                            read=False, output_file=None):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
@@ -2597,6 +2679,15 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
     Returns:
         numpy arrays: lags, lag_errors, correlations, correlation_errors
     """    
+
+    if output_file is not None and read is True:
+        if os.path.isfile(output_file):
+            lags, lag_errors, correlations, correlation_errors =  \
+                np.loadtxt(output_file, unpack=True, skiprows=1)
+            return lags, lag_errors, correlations, correlation_errors
+        else:
+            logger.warning(f'{output_file} is not a file, recomputing lags')
+
 
     lags, correlations = get_cross_correlation(pp, n_to_fit=n_to_fit, plot=debug_plot)
 
@@ -2631,6 +2722,12 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
     
     lags[lags<-0.5] += 1.0
     lag_checks[lag_checks<-0.5] += 1.0
+
+    if output_file is not None:
+        with open(output_file, 'w') as ff:
+            ff.write('lag lag_error correlation correlation_error\n')
+            for x, y, z, t in zip(lags, lag_errors, correlations, correlation_errors):
+                ff.write('%e %e %e %e\n' % (x,y,z,t) )
     
     if debug_plot:
         for i in range(fake_lags.shape[1]):
@@ -2660,18 +2757,10 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='',color = next(cc))
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
-        col2 = next(cc)
-        if Ecycl is not None and len(Ecycl) > 0:
-            ax1.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
-            ax2.axvspan(Ecycl[0] - Ecycl[1], Ecycl[0] + Ecycl[1], alpha=0.5, color=col2)
-
-    if Feline is not None and len(Ecycl) > 0:
-        col2 = next(cc)
-        ax1.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
-        ax2.axvspan(Feline[0] - Feline[1], Feline[0] + Feline[1], alpha=0.5, color=col2)
-    ax2.set_ylabel('Lag (phase units)')
-    ax2.set_xlabel('Energy [keV]')
-    fig.savefig(stem+'_lag_correlation.png' )
+    
+        ax2.set_ylabel('Lag (phase units)')
+        ax2.set_xlabel('Energy [keV]')
+        fig.savefig(stem+'_lag_correlation.png' )
 
     return lags, lag_errors, correlations, correlation_errors
 
