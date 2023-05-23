@@ -2777,7 +2777,7 @@ def get_target_coords_extern(input_name):
 
     return c.ra.deg[0], c.dec.deg[0]
 
-def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
+def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
     """reformats the mcmc results to be used as
     pysas.dump_latex_table(dict_param, utils.mcmc_latex_dict))
     where dict_param is the output of this function
@@ -2786,6 +2786,7 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
         dict_name (str): name of the disctionary to be put in the table
         my_chain (object): first output of utils.explore_fit_mcmc
         high_part (bool, optional): this flag changes the name of gaussians from gX to ggX. Defaults to True.
+        castat_obj : lmfit result object to get the chisquared, if None it uses the chain object (it is screwed up sometimes)
 
     Returns:
         dict: a dictionary of parameters as expected by pysas.dump_latex_table
@@ -2801,10 +2802,12 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False):
         else:
             key_name = kk
         out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
+    if cstat_obj is None:
+        cstat_obj = my_chain
     if high_part:
-        out_dict[dict_name].update({'cstat_high' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
+        out_dict[dict_name].update({'cstat_high' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
     else:
-        out_dict[dict_name].update({'cstat' : [my_chain.chisqr, my_chain.nfree, my_chain.nfree]})
+        out_dict[dict_name].update({'cstat' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
     return out_dict
 
 def merge_dicts(out_name, dict_list, patterns):
