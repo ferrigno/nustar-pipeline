@@ -1061,8 +1061,10 @@ def subtract_background(a0, background, background_error):
         logger.warning('Zero background level')
     return a0_out
 
-def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', output_file=None, force_recompute=False):
-    """ thi functions is made to be a wrapper of different 
+def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', output_file=None, force_recompute=False,
+                        pp_back=None, dpp_back=None, n_harms=1, verbose=False, level=5e-2, 
+                        use_poisson=True, statistics='cstat', plot=False):
+    """ this functions is made to be a wrapper of different 
     methods to compute the pulsed fraction (it is incomplete)
 
     Args:
@@ -1093,25 +1095,85 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='adaptive', outpu
     pulsed_frac=np.zeros(len(e_min))
     dpulsed_frac=np.zeros(len(e_min))
 
-    old_n_harm = pp.shape[1]
+    n_harm = np.zeros(len(e_min))
+    dn_harm_min = np.zeros(len(e_min))
+    dn_harm_max = np.zeros(len(e_min))
 
     for i in range(0, len(e_min)):
         x = pp[i,:]
         dx = dpp[i,:]
-        if method_calc_rms=='minmax':
-        #Min/MAX 
-            pulsed_frac[i], dpulsed_frac[i] = pulse_fraction_from_data_min_max(x,dx)
-        elif method_calc_rms=='fixednharm':
-        #RMS with fixed n_harm
-            pulsed_frac[i] = pulse_fraction_from_data_rms(x,dx, n_harm=3)
-            dpulsed_frac[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms, n_harm=3)
+        if pp_back is not None:
+            x_b = pp_back[i,:]
+            dx_b = dpp_back[i,:]
         else:
-        #RMS with adaptive n_harm
-            ## print(e_min[i], e_max[i])
-            pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=8, plot=False)
-            dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=0.1, n_harm_min=2, 
-                                                         n_harm_max=8, verbose=False,  n_simul=300)
+            x_b = None
+            dx_b = None
+        if method_calc_rms=='minmax':
+            #Min/MAX 
+            pulsed_frac[i], dpulsed_frac[i] = pulse_fraction_from_data_min_max(x,dx,background=x_b,
+                                                                background_error=dx_b)
+        elif method_calc_rms=='explicit_rms':
+        #RMS with fixed n_harm
+            if not verbose:
+                pulsed_frac[i] = pulse_fraction_from_data_rms(x,dx, n_harm=n_harms, background=x_b,
+                                                                    background_error=dx_b, statistics=statistics)
+                dpulsed_frac[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms,  n_simul=1000,
+                                                                n_harm=n_harms, background=x_b,
+                                                                    background_error=dx_b,
+                                                                    use_poisson=use_poisson, statistics=statistics)
+            else:
+                pulsed_frac[i], n_harm[i] = pulse_fraction_from_data_rms(x,dx, n_harm=n_harms, background=x_b,
+                                                                    background_error=dx_b, statistics=statistics)
+                dpulsed_frac[i], dn_harm_min[i], dn_harm_max[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms,  n_simul=1000,
+                                                                n_harm=n_harms, background=x_b,
+                                                                    background_error=dx_b,
+                                                                    use_poisson=use_poisson, statistics=statistics)
+        elif method_calc_rms == 'adaptive':
+
+            if not verbose:
+                pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=n_harms, 
+                                                            plot=plot, 
+                                                            verbose=verbose, background=x_b,
+                                                                    background_error=dx_b, statistics=statistics)
+                
+                dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level, 
+                                                            n_harm_min=2, n_harm_max=-1, 
+                                                                verbose=verbose,  n_simul=1000, plot=plot, 
+                                                                use_poisson=use_poisson, background=x_b,
+                                                                    background_error=dx_b, statistics=statistics)
+            else:
+                pulsed_frac[i], n_harm[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=-1, 
+                                                            plot=plot, 
+                                                            verbose=verbose, background=x_b,
+                                                                    background_error=dx_b, statistics=statistics)
+                
+                dpulsed_frac[i], dn_harm_min[i], dn_harm_max[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level, 
+                                                            n_harm_min=2, n_harm_max=-1, 
+                                                                verbose=verbose,  n_simul=1000, plot=plot, 
+                                                                use_poisson=use_poisson, background=x_b,
+                                                                    background_error=dx_b, statistics=statistics)            
+                
+        elif method_calc_rms == 'area':
+            pulsed_frac[i] = pulsed_fraction_area(x,dx, background=x_b,
+                                                                background_error=dx_b)
+            dpulsed_frac[i] = get_error_from_simul(x,dx,pulsed_fraction_area, background=x_b,
+                                                                background_error=dx_b)
+        elif method_calc_rms == 'counts':
+            pulsed_frac[i] = pf_rms_counts(x,dx, background=x_b,
+                                                                background_error=dx_b )
+            dpulsed_frac[i] = get_error_from_simul(x,dx, pf_rms_counts, n_simul=1000, 
+                                                            use_poisson=use_poisson, background=x_b,
+                                                                background_error=dx_b)
+        else:
+            raise RuntimeError('No method is defined')
+
+        out_str = '%d (%.1f %.1f) keV %.3f %.3f' %(i, e_min[i], e_max[i],pulsed_frac[i], dpulsed_frac[i])
+
+        if verbose:
+            out_str+=' %d %d %d' %(n_harm[i], dn_harm_min[i], dn_harm_max[i])
             #
+        logger.info(out_str)
+
     if output_file is not None:
         with open(output_file, 'w') as ff:
             ff.write("Energy Energy_error Pulsed_fraction Pulsed_fraction_Error\n")
@@ -1166,6 +1228,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         noFe : exclude the 6.4 keV Gaussian feature, defaults to False
         threshold_p_value : defaults to 1e-4 it is the threshold p-value above which the polynomial degree is acceptable
     Returns:
+        a dictionary of results
         two fitting objects for the two ranges (the output of utils.fit_pulsed_frac). if only one is used, the second is None.
      """    
     from scipy import interpolate
@@ -1225,7 +1288,13 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         amplitude=[[0,-1,1]]
         n_gauss=1
 
+    
     e_turn = 0
+    
+    #We start building the outputdictionary
+    output_dict = {}
+    
+    
     if make_double_fit:
         if division_derivative_order == 2:
             e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv_2, None, ind_range1)
@@ -1270,13 +1339,16 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
 
 
-    pulsed_fit_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low], 
+    pulsed_fit_low, deg_poly_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low], 
                                         pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss, 
                                        center=center,
                                         sigma=sigma,
                                         amplitude=amplitude, ylabel = ylabel,
                                        degree_pol=poly_deg[0], plot_final=True, stem=stem+'low', y_lim=y_lim,
                                        threshold_p_value=threshold_p_value)
+    
+    output_dict.update({'pulsed_fit_low': pulsed_fit_low,
+                        'deg_poly_low': deg_poly_low})
 
     if make_double_fit:
 
@@ -1336,7 +1408,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         logger.info('We fit an order %d polynomial in the high-energy section' % high_poly_deg)
         logger.info('We fit %d gaussians in the high-energy section' % n_gauss)
         
-        pulsed_fit_high = fit_pulsed_frac(ee_pulsed[ind_high],dee_pulsed[ind_high], 
+        pulsed_fit_high, deg_poly_high = fit_pulsed_frac(ee_pulsed[ind_high],dee_pulsed[ind_high], 
                                             pulsed_frac[ind_high], dpulsed_frac[ind_high], n_gauss=n_gauss, 
                                         center=center,
                                             sigma=sigma,
@@ -1345,7 +1417,14 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                         y_lim=y_lim,ylabel = ylabel, threshold_p_value=threshold_p_value)
     else:
         pulsed_fit_high = None
+        deg_poly_high = 0
 
+    output_dict.update({'pulsed_fit_high': pulsed_fit_high, 
+                        'deg_poly_high': deg_poly_high, 
+                       'e_turn' : e_turn})
+    
+    
+    
     global_fig = plot_pf(ee_pulsed, dee_pulsed, 
             pulsed_frac, dpulsed_frac, 
             e_turn, pulsed_fit_low, pulsed_fit_high, 
@@ -1357,7 +1436,9 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     if save_plot:
         global_fig.savefig(stem+'pulsed_fitted.pdf')
 
-    return pulsed_fit_low, pulsed_fit_high, e_turn
+    
+
+    return output_dict
 
 def plot_pf(ee_pulsed, dee_pulsed, 
             pulsed_frac, dpulsed_frac, 
@@ -1472,6 +1553,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     :param print_results: if results should be printed out in file
     ;param threshold_p_value: defaults to 1e-4 is the threshold p-value to stop increasing the number of polynomials
     :return:
+    lmfit object, degree of polynomial
     '''
     from matplotlib.pyplot import cm
     from lmfit.models import PolynomialModel, GaussianModel
@@ -1598,7 +1680,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     with open(stem+'.json', 'w') as jf:
         out.params.dump(jf)
 
-    return out
+    return out, running_degree_pol-1 #(it is increase in the while after setting the degree)
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
@@ -1649,6 +1731,8 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
     explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
                                 is_weighted=True, burn=hm_jump)
+    if explore.success is False:
+        raise RuntimeError('lmfit MCMC failed')
     if plot_corner:
         labels = []
         for kk in explore.var_names:
