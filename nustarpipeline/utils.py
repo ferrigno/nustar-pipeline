@@ -46,7 +46,7 @@ mcmc_latex_dict = {
     'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
     'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
     'cstat_high' : '$\\chi^2_{\\mathrm{red},\\dagger}$/d.o.f.',
-    'e_turn' : '$e_\\mathrm{sep}$',
+    'e_turn' : '$E_\\mathrm{split}$',
     'deg_low' : '$n_\\mathrm{pol}^\\mathrm{(lo)}$',
     'deg_high' : '$n_\\mathrm{pol}^\\mathrm{(hi)}$',
 }
