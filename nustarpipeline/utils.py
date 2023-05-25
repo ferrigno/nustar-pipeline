@@ -497,7 +497,7 @@ def pad_matrix_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max):
     return np.array(new_x1_min), np.array(new_x1_max), np.array(new_pp1), np.array(new_dpp1)
 
 
-def read_one_matrix(kind, unit, background_difference_limit=-1, use_counts=False, subtract_background=True):
+def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_counts=False, subtract_background=True):
     '''
     Read matrix from one NuSTAR unit and optionally subtract the background.
     Note that if background_difference_limit>0, the output source and background matrixes might have different shape
@@ -523,17 +523,26 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, use_counts=False
         raise UserWarning('The unit must be A or B, you have %s ' % unit)
 
     if kind == 'E':
-        fname_src = 'source%s_ENPHASE.fits' % unit
-        fname_bck = 'background%s_ENPHASE.fits' % unit
+        fname_src = 'source%s_ENPHASE' % unit
+        fname_bck = 'background%s_ENPHASE' % unit
         key1 = 'E_MIN'
         key2 = 'E_MAX'
     elif kind == 'T':
         key1 = 'T_START'
         key2 = 'T_STOP'
-        fname_src = 'source%s_TPHASE.fits' % unit
-        fname_bck = 'background%s_TPHASE.fits' % unit
+        fname_src = 'source%s_TPHASE' % unit
+        fname_bck = 'background%s_TPHASE' % unit
     else:
         raise UserWarning('The kind of matrix can be E or T, you gave %s' % kind)
+
+    if nbins is not None:
+        fname_src += '_%03d' % nbins
+        fname_bck += '_%03d' % nbins
+    
+    fname_src += '.fits'
+    fname_bck += '.fits'
+    
+    logger.info('Reading %s and %s' % (fname_src, fname_bck))
 
     ff = pf.open(fname_src, 'readonly')
     t_minA = ff[1].data[key1]
@@ -588,15 +597,36 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, use_counts=False
 
     return t_minA, t_maxA, ptA, dptA, ptbA, dptbA
 
-def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False, subtract_background=True):
+def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False, subtract_background=True, nbins=None):
     '''
-    Reads and sum matrixes fromt he two NuSTAR units
+    Reads and sum matrixes fromt he two NuSTAR units by reading the files
+    sourceA_ENPHASE.fits
+    sourceA_TPHASE.fits
+    sourceB_ENPHASE.fits
+    sourceB_TPHASE.fits
+    backgroundA_ENPHASE.fits
+    backgroundA_TPHASE.fits
+    backgroundB_ENPHASE.fits
+    backgroundB_TPHASE.fits
+    It assumes they are present in obs_lc.
+
+    if nbins is specified it will try to read the files (here the example is for nbins=32)
+    backgroundA_ENPHASE_032.fits
+    backgroundA_TPHASE_032.fits
+    backgroundB_ENPHASE_032.fits
+    backgroundB_TPHASE_032.fits
+    sourceA_ENPHASE_032.fits
+    sourceA_TPHASE_032.fits
+    sourceB_ENPHASE_032.fits
+    sourceB_TPHASE_032.fits
+
     (Note that if background_difference_limit>0, the method is not tested as the output source and background matrixes might have different shape)
     
     :param kind: 'E' for ENERGY-Phase, 'T'  for 'TIME-Phase
     :param background_difference_limit: if >0 removes at most this number of rows to match background and source matrixes
                                         if <=0 it pads the smalle matrix with zeros (default -1)
     :param subtract background: boolean to subtract the background (default true)
+    :param nbins Specify the number of phase bins of the matrix to read (it should be present) if None it takes the 
     :return:
     x_min array of minimum times or energies 
     x_max array of maximum times or energies
@@ -606,9 +636,9 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
     dpp_b background matrix uncertainties
     '''
     t_minA, t_maxA, ptA, dptA, ptbA, dptbA = read_one_matrix(kind, 'A', background_difference_limit=background_difference_limit, use_counts=use_counts
-                                                , subtract_background=subtract_background)
+                                                , subtract_background=subtract_background, nbins=nbins)
     t_minB, t_maxB, ptB, dptB, ptbB, dptbB = read_one_matrix(kind, 'B', background_difference_limit=background_difference_limit, use_counts=use_counts
-                                                , subtract_background=subtract_background)
+                                                , subtract_background=subtract_background, nbins=nbins)
 
     if background_difference_limit > 0 :
         indA, indB = get_ind_combine(t_minA, t_minB)
@@ -1795,6 +1825,8 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         a title for the plot
     stem :
         the base outpt file, if == '' then no output 
+    read :
+        if False it forces recumputation, if true, it tries to read output (experimental)
     Returns
     -------
     explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
