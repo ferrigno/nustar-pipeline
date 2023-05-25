@@ -1763,7 +1763,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
-                     stem='', high_part=True, latex_dict = mcmc_latex_dict, title=''):
+                     stem='', high_part=True, latex_dict = mcmc_latex_dict, title='', read=True):
     '''
     this function explore the posterior parameter space obtained with a previous fit
     using mcmc
@@ -1793,6 +1793,8 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         a dictionary for formatting labels in latex (default is from the module)
     title :
         a title for the plot
+    stem :
+        the base outpt file, if == '' then no output 
     Returns
     -------
     explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
@@ -1800,7 +1802,42 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
 
     '''
-    import corner
+    from astropy.table import Table
+    import json
+
+    output_base = stem + '_posterior'
+    if high_part:
+        output_base += '-high'
+    else:
+        output_base += '-low'
+    
+    if read and os.path.isfile(output_base+'.json') and os.path.isfile(output_base+'.fits'):
+        logger.warning('Experiemntal reconstruction of object, it assumes the same call as for construction')
+        with open(output_base+'.json') as jf:
+            json_string = jf.read()
+        import lmfit
+        explore = lmfit.minimizer.MinimizerResult() 
+        flatchain = Table.read(output_base+'.fits').to_pandas()
+        # print(flatchain.shape)
+        n_pars = flatchain.shape[1]
+        new_array = np.zeros([int(flatchain.shape[0]/hm_walkers), hm_walkers, n_pars])
+        for i, ff in enumerate(flatchain.columns):
+            new_array[:,:, i] = flatchain[ff].values.reshape(new_array.shape[0:2])
+        # print(new_array.shape)
+        explore.nvarys = n_pars
+        explore.chain = new_array   
+        explore.params = lmfit.Parameters()
+        explore.params.loads(json_string)
+        tmp_var_names = [pp for pp in explore.params]
+        var_names = [tmp_var_names[i] for i in range(n_pars)]
+        # print(var_names, len(var_names))
+        explore.var_names = var_names
+        logger.warning('Inserting dummy chisqr and nfree')
+        explore.chisqr = -1
+        explore.nfree = -1
+    else:
+        read = False
+        
     if hm_steps <= hm_jump :
         logger.error(" You almost did it!. However, the number of steps must be higher than the jumped ones:"
                      "hm_steps > hm_jump")
@@ -1808,13 +1845,77 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     if pars ==[]:
         pars = model_fitted.params.copy()
 
-    explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
+    if read is False:
+        explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
                                 is_weighted=True, burn=hm_jump)
-    if explore.success is False:
-        raise RuntimeError('lmfit MCMC failed')
+        
+        if explore.success is False:
+            raise RuntimeError('lmfit MCMC failed')
+        
+        var_names = explore.var_names
+
+        highest_prob = np.argmax(explore.lnprob)
+        hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
+        mle_soln = explore.chain[hp_loc]
+
+        pars2 = {}
+        for el in pars.keys():
+            if (pars[str(el)]).expr is None:
+                pars2[str(el)] = pars[str(el)]
+
+        for i, par in enumerate(pars2):
+            pars2[par].value = mle_soln[i]
+
+        fmt = '{:5s} {:11.5f} {:11.5f} {:11.5f}'.format
+
+        logger.info('\nMaximum Likelihood Estimation from emcee ')
+        logger.info('-------------------------------------------------')
+        logger.info('Parameter MLE Value Median Value Uncertainty')
+
+        for name, param in pars2.items():
+            logger.info(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr))
+
+        logger.info('\Error estimates from emcee:')
+        logger.info('------------------------------------------------------')
+        logger.info('Parameter -3sigma -2sigma -1sigma median +1sigma +2sigma +3sigma')
+
+        if print_file:
+
+            o_f_emcee = open(output_base + '.out', 'w')
+            
+            o_f_emcee.write('# Maximum Likelihood Estimation from emcee \n#Parameter MLE Value Median Value Uncertainty \n')
+            for name, param in pars2.items():
+                o_f_emcee.write(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr) + '\n')
+            o_f_emcee.write(
+                '#\Error estimates from emcee: \n#Parameter -3sigma -2sigma -1sigma median +1sigma +2sigma +3sigma \n')
+
+            for name in pars2.keys():
+                quantiles = np.percentile(explore.flatchain[name], [0.135, 2.275, 15.865, 50, 84.135, 97.725, 99.865])
+                median = quantiles[3]
+                err_m3 = quantiles[0] - median
+                err_m2 = quantiles[1] - median
+                err_m1 = quantiles[2] - median
+                err_p1 = quantiles[4] - median
+                err_p2 = quantiles[5] - median
+                err_p3 = quantiles[6] - median
+                fmt = '{:5s} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f}'.format
+                logger.info(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3))
+                o_f_emcee.write(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3) + '\n')
+
+            o_f_emcee.close()
+
+        
+        flatchain_fits= Table.from_pandas(explore.flatchain)
+        if stem != '':
+            with open(output_base+'.json', 'w') as jf:
+                explore.params.dump(jf)
+
+            flatchain_fits.write(output_base+ '.fits', overwrite=True)
+
     if plot_corner:
+        import corner
         labels = []
-        for kk in explore.var_names:
+        for kk in var_names:
             try:
                 if high_part:
                     labels.append(latex_dict[kk.replace('g','gg')] )
@@ -1831,63 +1932,10 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
             index_title = int(np.floor(np.sqrt(len(axes))/2.))
             axes[index_title].set_title(title)
         if stem != '':
-            emcee_plot.savefig(stem+'_corner.pdf')
+            emcee_plot.savefig(output_base+'_corner.pdf')
+            
     else:
         emcee_plot = None
-
-    highest_prob = np.argmax(explore.lnprob)
-    hp_loc = np.unravel_index(highest_prob, explore.lnprob.shape)
-    mle_soln = explore.chain[hp_loc]
-
-    pars2 = {}
-    for el in pars.keys():
-        if (pars[str(el)]).expr is None:
-            pars2[str(el)] = pars[str(el)]
-
-    for i, par in enumerate(pars2):
-        pars2[par].value = mle_soln[i]
-
-    fmt = '{:5s} {:11.5f} {:11.5f} {:11.5f}'.format
-
-    logger.info('\nMaximum Likelihood Estimation from emcee ')
-    logger.info('-------------------------------------------------')
-    logger.info('Parameter MLE Value Median Value Uncertainty')
-
-    for name, param in pars2.items():
-        logger.info(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr))
-
-    logger.info('\Error estimates from emcee:')
-    logger.info('------------------------------------------------------')
-    logger.info('Parameter -3sigma -2sigma -1sigma median +1sigma +2sigma +3sigma')
-
-    if print_file:
-        with open(stem+'.json', 'w') as jf:
-            explore.params.dump(jf)
-        o_f_emcee = open(stem + '.out', 'w')
-        o_f_emcee.write('# Maximum Likelihood Estimation from emcee \n#Parameter MLE Value Median Value Uncertainty \n')
-        for name, param in pars2.items():
-            o_f_emcee.write(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr) + '\n')
-        o_f_emcee.write(
-            '#\Error estimates from emcee: \n#Parameter -3sigma -2sigma -1sigma median +1sigma +2sigma +3sigma \n')
-
-        for name in pars2.keys():
-            quantiles = np.percentile(explore.flatchain[name], [0.135, 2.275, 15.865, 50, 84.135, 97.725, 99.865])
-            median = quantiles[3]
-            err_m3 = quantiles[0] - median
-            err_m2 = quantiles[1] - median
-            err_m1 = quantiles[2] - median
-            err_p1 = quantiles[4] - median
-            err_p2 = quantiles[5] - median
-            err_p3 = quantiles[6] - median
-            fmt = '{:5s} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f} {:8.4f}'.format
-            logger.info(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3))
-            o_f_emcee.write(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3) + '\n')
-
-    o_f_emcee.close()
-
-    from astropy.table import Table
-    flatchain= Table.from_pandas(explore.flatchain)
-    flatchain.write(stem+'.fits',overwrite=True)
 
     return explore, emcee_plot
 
