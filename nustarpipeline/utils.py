@@ -1832,9 +1832,16 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         var_names = [tmp_var_names[i] for i in range(n_pars)]
         # print(var_names, len(var_names))
         explore.var_names = var_names
-        logger.warning('Inserting dummy chisqr and nfree')
-        explore.chisqr = -1
-        explore.nfree = -1
+        #TODO put it in json output and reconstruct
+        
+        json_dict = json.loads(json_string)
+        if 'extra' in json_dict:
+            explore.chisqr = json_dict['extra']['chisqr']
+            explore.nfree = json_dict['extra']['nfree']
+        else:
+            logger.warning('Inserting dummy chisqr and nfree')
+            explore.chisqr = -1
+            explore.nfree = -1
     else:
         read = False
         
@@ -1907,9 +1914,12 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         
         flatchain_fits= Table.from_pandas(explore.flatchain)
         if stem != '':
+            json_dump_dict = json.loads(explore.params.dumps())
+            json_dump_dict.update({'extra': {'chisqr': explore.chisqr,
+                                             'nfree': explore.nfree}})
+            json_str = json.dumps(json_dump_dict)
             with open(output_base+'.json', 'w') as jf:
-                explore.params.dump(jf)
-
+               jf.write(json_str)
             flatchain_fits.write(output_base+ '.fits', overwrite=True)
 
     if plot_corner:
