@@ -2370,7 +2370,18 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
 
 
 
-def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False, offset=0):
+def plot_matrix_as_lines(t, pp, dpp, 
+                         kind='E', 
+                         normalize=True, 
+                         offset=2, 
+                         n_lines=10, 
+                         axis=None, 
+                         axis_legend=None,
+                         stem='', 
+                         phase_on_y = False,
+                         log_spacing=True,
+                         annotate=True,
+                         double_plot=True):
     '''
 
     :param t: time or energy array
@@ -2394,36 +2405,90 @@ def plot_matrix_as_lines(t, pp, dpp, kind='T', normalize=False, offset=0):
             dpt[i, :] = dx / s
 
     import matplotlib.pyplot as plt
-    plt.figure()
-    phi = np.linspace(0, 2, 2*pt.shape[1])
+    if axis is None:
+        fig = plt.figure()
+        axis = plt.gca()
+    else:
+        fig = plt.gcf()
 
-    plot_pt = np.tile(pt, 2)
-    plot_dpt = np.tile(dpt, 2)
+    if double_plot:
+        phi = np.linspace(0, 2, 2*pt.shape[1])
+        plot_pt = np.tile(pt, 2)
+        plot_dpt = np.tile(dpt, 2)
+        x_range=[0,1.99]
+    else:
+        phi = np.linspace(0, 1, pt.shape[1])
+        plot_pt = pt
+        plot_dpt = dpt
+        x_range=[0,0.99]
 
     total_offset = 0
     from matplotlib.colors import hsv_to_rgb
     from cycler import cycler
-    colors = [hsv_to_rgb([(i * 0.618033988749895) % 1.0, 1, 1])
-              for i in range(pt.shape[0])]
+    colors = iter(plt.cm.viridis(np.linspace(0, 1, n_lines)))
     plt.rc('axes', prop_cycle=(cycler('color', colors)))
-    for i in range(pt.shape[0]):
 
+    if log_spacing:
+        sample = 10**np.linspace(np.log10(t[0]),np.log10(t[-1]), n_lines)
+        ind = np.abs(np.subtract.outer(t, sample)).argmin(0)
+    else:
+        ind = np.linspace(1,pt.shape[0], n_lines, dtype=int)
+
+    i=0
+    for i in ind:
         y = plot_pt[i, :]
         dy = plot_dpt[i, :]
         if np.sum(dy) > 0:
             # if np.sum(y) / np.sqrt(np.sum(dy ** 2)) > 10:
-            label = "%.0f s" % ( t[i] - t[0])
+            
             if kind == 'E':
                 label = "%.1f keV" % t[i]
-            ebar = plt.errorbar(phi, y+total_offset, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='-',
+            else:
+                label = "%.0f s" % ( t[i] - t[0])
+
+            phi_max = np.argmax(y)
+            phi_min = np.argmin(y)
+
+            if phase_on_y:
+                ebar = axis.errorbar(y+total_offset, phi, yerr=0.5 / pt.shape[1], xerr=dy, linestyle='-',
                                 marker='.', label=label)
-            plt.text(phi[int(plot_pt.shape[1]*0.75)], y[int(plot_pt.shape[1]*0.75)]+total_offset, label,
-                     color=ebar[0].get_color())
+                if annotate:
+                    axis.text(y[phi_min]+total_offset+0.3, phi[phi_min-2], label,
+                         color=ebar[0].get_color())
+        
+            else:
+                ebar = axis.errorbar(phi, y+total_offset, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='-',
+                                marker='.', label=label)
+                if annotate:
+                    axis.text(phi[phi_max], y[phi_max]+total_offset+0.1, label,
+                         color=ebar[0].get_color())
             #print(int(pt.shape[1]/2), phi[int(pt.shape[1]/2)], y[int(pt.shape[1]/2)]+total_offset,)
             total_offset += offset
-    plt.ylabel('Rate per bin')
-    plt.xlabel('Phase')
-    #plt.legend()
+    
+    if normalize:
+        ylabel = 'Normalized rate'
+    else:
+        ylabel = 'Rate per bin'
+    
+    if phase_on_y:
+        axis.set_xlabel(ylabel)
+        axis.set_ylabel('Phase')
+        axis.set_ylim(x_range)
+    else:
+        axis.set_ylabel(ylabel)
+        axis.set_xlabel('Phase')
+        axis.set_xlim(x_range)
+
+    if not annotate:
+        if axis_legend is None:
+            axis.legend()
+        else:
+            axis.legend(bbox_to_anchor=(0, -0.1, 1, 1), bbox_transform=axis_legend.transAxes, 
+                        borderaxespad=0, borderpad=0, frameon=False)
+            axis_legend.axis('off')
+    if stem != '':
+        fig.savefig(stem+kind+'matrix_as_lines.pdf')
+        
 
 def get_fourier_coeff(pulse, n=2):
     """returns the first n Fourier coefficients in polar form
@@ -3107,7 +3172,7 @@ latex_figure='''\\begin{figure*}
     \label{fig:%s}
 \end{figure*}'''
 
-def plot_all_paper(pp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_frac_in, 
+def plot_all_paper(pp_in, dpp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_frac_in, 
                    e_turn, pulsed_fit_low, pulsed_fit_high, noFe, forced_gaussian_centroids,
                    correlation_in, correlation_error_in,lag_in,lag_error_in,a1,phi1,a2,phi2,feline,ecycl,stem='', title='',
                    ind_selected=None, scale='linear',mark_panels = True, source=''):
@@ -3150,6 +3215,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     lag = lag_in[ind_selected]
     lag_error = lag_error_in[ind_selected]
     pp=pp_in[ind_selected, :]
+    dpp=dpp_in[ind_selected, :]
 
 
     SMALL_SIZE = 10
@@ -3210,10 +3276,20 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     
 
     # matrix, lag, corrs
-    ax7 = fig.add_subplot(gs[2:7, 13:19])
-    ax8 = fig.add_subplot(gs[7:12, 13:19])
-    ax9 = fig.add_subplot(gs[12:17, 13:19])
-    ax10 = fig.add_subplot(gs[2:7, -1])
+    # ax7 = fig.add_subplot(gs[0:8, 13:19])
+    # ax8 = fig.add_subplot(gs[8:14, 13:19])
+    # ax9 = fig.add_subplot(gs[14:20, 13:19])
+    # ax10 = fig.add_subplot(gs[0:8, -1])
+
+    ax7 = fig.add_subplot(gs[0:6, 13:19])
+    ax7_1 = fig.add_subplot(gs[6:11, 13:19])
+    ax7_2 = fig.add_subplot(gs[6:11, -1])    
+    ax8 = fig.add_subplot(gs[11:15, 13:19])
+    ax9 = fig.add_subplot(gs[15:20, 13:19])
+    ax10 = fig.add_subplot(gs[0:6, -1])
+
+    plot_matrix_as_lines(ee_pulsed, pp, dpp, axis=ax7_1, kind='E', n_lines=7, phase_on_y=True, log_spacing=True, 
+                         axis_legend=ax7_2, annotate=False,double_plot=False)
 
     cm = plot_matrix_as_image(ee_pulsed, pp, normalize=True, sliders=False,
                                     max_level=2, min_level=-2,
@@ -3241,7 +3317,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     ax9.sharex(ax8)
     if mark_panels:
         posy=0.95
-        for i, ax in enumerate([ax1, ax2, ax3,ax5, ax4, ax6, ax7, ax8,ax9]):
+        for i, ax in enumerate([ax1, ax2, ax3,ax5, ax4, ax6, ax7, ax7_1, ax8,ax9]):
             posx=0.15
             pad=3.0
             if i <= 1:
