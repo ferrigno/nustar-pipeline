@@ -5,6 +5,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os
 import shutil
+import re
 
 # file_handler = logging.FileHandler(filename='nustar_utils_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 # stdout_handler = logging.StreamHandler(sys.stdout)
@@ -2610,7 +2611,6 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     '''
     import requests
     from bs4 import BeautifulSoup
-    import re
     from astropy.time import Time
 
     #Parses the table with a particular argument (fragile)
@@ -3243,4 +3243,153 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
 
     #format_axes(fig)
     return fig
+
+## These functions should be moved to another project because they are of general intrest
+
+def evaluate_type(name: str):
+    """it return the type from its string represenation
+    first it looks in global variables for user-defined types, then in builtins
+
+    Args:
+        name (str): String representation
+
+    Raises:
+        ValueError: if the type is not found
+
+    Returns:
+        _type_: type object
+    """    
+    t = globals().get(name)
+    if t:
+        return t
+    else:
+        import builtins
+        try:
+            t = getattr(builtins, name)
+            if isinstance(t, type):
+                return t
+            else:
+                raise ValueError(name)
+        except:
+            raise ValueError(name)
+
+
+def infer_type_from_string_representation(ss : str):
+    """it infers the variable type from its string repreentation
+
+    Args:
+        ss (str): the string representation of a variable
+
+    Returns:
+        _type_: type object
+    """    
+
+    if 'True' in ss or 'False' in ss:
+        return bool
+    
+    match_number = re.compile('-?\ *[0-9]+\.?[0-9]*(?:[Ee]\ *-?\ *[0-9]+)?')
+    
+    number_list = [float(x) for x in re.findall(match_number, str(ss))]
+    
+    if len(number_list) == 0 or \
+        len(re.findall(r'\b10\.\d{4,9}/[-.;()/:\w]+', str(ss)))>0: 
+        #this matches DOIs
+        #from https://stackoverflow.com/questions/73196058/regex-match-on-string-doi
+        return str
+    
+    if len(number_list) >1 :
+        #print(number_list)
+        return list
+    
+    fv = number_list[0]
+    
+    if np.floor(fv) - fv == 0 and '.' not in ss:        
+        return int
+    else:
+        return float
+    
+
+def convert_list(x: str) -> list:
+    """it makes a list from its string representation
+
+    Args:
+        x (str): String representation
+
+    Returns:
+        list: the list (with string representations as values)
+    """    
+    #from https://stackoverflow.com/questions/1894269/how-to-convert-string-representation-of-list-to-a-list
+    x = x.replace('"', '').replace(' ', '').replace('\'','')
+    # Look ahead for the bracketed text that signifies nested list
+    l_x = re.split(r',(?=\[[A-Za-z0-9\',]+\])|(?<=\]),', x[1:-1])
+    #print(l_x)
+    # Flatten and split the non nested list items
+    l_x0 = [item for items in l_x for item in items.split(',') if not '[' in items]
+    # Convert the nested lists to lists
+    l_x1 = [
+        i[1:-1].split(',') for i in l_x if '[' in i
+    ]
+    # Add the two lists
+    l_x = l_x0 + l_x1
+    return l_x
+
+def cast_type(t, x):
+
+    if t is bool:
+        if x.lower() == 'true':
+            return True
+        else:
+            return False
+    else:
+        return t(x)
+
+def convert_list_values(ll : list) -> list:
+
+    """it converts the values of a list from their string representation
+    Args :
+        ll input list
+    Returns:
+        list: converted list
+    """    
+    new_list = []
+    
+    for x in ll:
+        t = infer_type_from_string_representation(x)
+        
+        if t == list:
+            y = convert_list_values(x)
+        else:
+            y = cast_type(t, x)
+        new_list.append(y)
+    
+    return new_list
+        
+
+def get_value_from_papermill_dict(oo):
+    """it gets the default value from the papermill returned dictionary
+
+    Args:
+        oo (dict): the papermill representation of a parameter
+
+    Returns:
+        _type_: the default value with the right type
+    """    
+    val_str = oo['default']
+    inferred_type_name = oo['inferred_type_name']
+
+    if inferred_type_name != 'None':
+        t = evaluate_type(inferred_type_name)
+    else:
+        t = infer_type_from_string_representation(val_str)
+    
+    if t == str:
+        val_str = val_str.replace('\'','')
+    #print(t)
+    if t == list:
+        #print(val_str)
+        list_out = convert_list(val_str)
+        #print(list_out)
+        return convert_list_values(list_out)
+        
+    return cast_type(t, val_str)
 
