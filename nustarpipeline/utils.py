@@ -53,6 +53,31 @@ mcmc_latex_dict = {
 }
 
 
+mcmc_html_dict = {
+    'poly_c0' : '<i>c</i><sub>0</sub>',
+    'poly_c1' : '<i>c</i><sub>1</sub>',
+    'poly_c2' : '<i>c</i><sub>2</sub>',
+    'poly_c3' : '<i>c</i><sub>3</sub>',
+    'poly_c4' : '<i>c</i><sub>4</sub>',
+    'poly_c5' : '<i>c</i><sub>5</sub>',
+    'poly_c6' : '<i>c</i><sub>6</sub>',
+    'poly_c7' : '<i>c</i><sub>7</sub>',
+    'g1_amplitude': '<i>A</i><sub>Fe</sub>',
+    'g1_center': '<i>E</i><sub>Fe</sub>',
+    'g1_sigma': '&sigma;<sub>Fe</sub>',
+    'gg1_amplitude': '<i>A</i><sub>Cyc</sub>',
+    'gg1_center': '<i>E</i><sub>Cyc</sub>',
+    'gg1_siggma': '&sigma;<sub>Cyc</sub>',
+    'gg2_amplitude': '<i>A</i><sub>Cyc2</sub>',
+    'gg2_center': '<i>E</i><sub>Cyc2</sub>',
+    'gg2_siggma': '&sigma;<sub>Cyc2</sub>',
+    'cstat' : '&chi;<sup>2</sup><sub>red</sub>/d.o.f.',
+    'cstat_high' : '&chi;<sup>2</sup><sub>red,&dagger;</sub>/d.o.f.',
+    'e_turn' : '<i>E</i><sub>split</sub>',
+    'deg_low' : '<i>n</i><sub>pol</sub><sup>(lo)</sup>',
+    'deg_high' : '<i>n</i><sub>pol</sub><sup>(hi)</sup>',
+}
+
 def run(cmd=shell_cmd):
     logger.info("------------------------------------------------------------------------------------------------\n")
     logger.info("**** running %s ****\n" % cmd)
