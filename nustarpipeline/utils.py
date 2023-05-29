@@ -2433,7 +2433,7 @@ def plot_matrix_as_lines(t, pp, dpp,
     total_offset = 0
     from matplotlib.colors import hsv_to_rgb
     from cycler import cycler
-    colors = iter(plt.cm.viridis(np.linspace(0, 1, n_lines)))
+    colors = iter(plt.cm.inferno(np.linspace(0, 1, n_lines)))
     plt.rc('axes', prop_cycle=(cycler('color', colors)))
 
     if log_spacing:
@@ -3169,13 +3169,16 @@ latex_figure='''\\begin{figure*}
     \centering
     \includegraphics[width=1.0\linewidth]{%s}
     \caption{Pulse profile main properties for %s. 
-    \emph{Panel (a)}: the pulse fraction (green points) and its best-fit model (solid lines), 
-     polynomial functions are also shown.
-    \emph{Panel (b)}: fit residuals.
-    \emph{Panels (c--f)}: phases and amplitudes of the first ($A_1$, $\phi_1$) and second ( $A_2$, $\phi_2$) harmonics. Vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulse fraction.
-    \emph{Panel (g)}: Color-map representation of the pulse profiles as function of energy. In each bin,  we have normalized the pulse by subtracting the average and dividing by the standard deviation. Thin lines represent 100 equally spaced contours.
-    \emph{Panel (h)}: the cross correlation between the pulse profile in each energy band and the average profile. 
-    \emph{Panel (i)}: the corresponding phase lag. Colored vertical bands are as for panels (d--f).
+        \emph{Panel (a)}: the pulse fraction (green points) and its best-fit model (solid lines),
+        polynomial functions are also shown.
+        \emph{Panel (b)}: fit residuals.
+        \emph{Panels (c--f)}: phases and amplitudes of the first ($A_1$, $\phi_1$) and second ( $A_2$, $\phi_2$) harmonics. 
+        Vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulse fraction.
+        \emph{Panel (g)}: a selection of normalized pulse profiles at equally logarithmic spaced energies, horizontally shifted for clarity.
+        In each bin, we have normalized the pulse by subtracting the average and dividing by the standard deviation. 
+        \emph{Panel (h)}: color-map representation of the normalized pulse profiles as function of energy. Thin lines represent 100 equally spaced contours.
+        \emph{Panel (i)}: the cross correlation between the pulse profile in each energy band and the average profile. 
+        \emph{Panel (j)}: the corresponding phase lag. Colored vertical bands are as for panels (d--f).
     }
     \label{fig:%s}
 \end{figure*}'''
@@ -3251,14 +3254,12 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
         ax10.tick_params(labelbottom=False, labelleft=False)
         # ax2.set_rcParams(bottom = 0.2)
 
-
-
+    #Definaes a suitable gridspec
     gs = GridSpec(19, 20, figure=fig, hspace=0.0, wspace=1.5)
 
-    # FIT PF
+    # plots the FIT to PF and residuals
     ax1 = fig.add_subplot(gs[0:7, :11])
     ax2 = fig.add_subplot(gs[7:9, :11])
-    
     ax2.sharex(ax1)
 
     plot_pf(ee_pulsed, dee_pulsed, 
@@ -3279,16 +3280,11 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     cs = plot_harmonics_all(np.array([ee_pulsed,dee_pulsed]), a1 , phi1, a2, phi2, Feline = feline, Ecycl =ecycl , title=title,
                                   stem=None, axis1=ax3,
                                   axis2=ax4, axis3=ax5, axis4=ax6, scale=scale)
+    # shares x-axis
     ax3.sharex(ax5)
     ax4.sharex(ax6)
     
-
-    # matrix, lag, corrs
-    # ax7 = fig.add_subplot(gs[0:7, 13:19])
-    # ax8 = fig.add_subplot(gs[7:13, 13:19])
-    # ax9 = fig.add_subplot(gs[13:20, 13:19])
-    # ax10 = fig.add_subplot(gs[0:7, -1])
-
+    #Defines axes
     ax7 = fig.add_subplot(gs[5:11, 13:19])
     ax7_1 = fig.add_subplot(gs[0:5, 13:19])
     ax7_2 = fig.add_subplot(gs[0:5, -1])    
@@ -3296,6 +3292,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     ax9 = fig.add_subplot(gs[15:20, 13:19])
     ax10 = fig.add_subplot(gs[5:11, -1])
 
+    #plots matrix
     plot_matrix_as_lines(ee_pulsed, pp, dpp, axis=ax7_1, kind='E', n_lines=7, phase_on_y=True, log_spacing=True, 
                          axis_legend=ax7_2, annotate=False,double_plot=False, x_axis_on_top=True)
 
@@ -3306,7 +3303,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
 
     color = iter(plt.cm.viridis(np.linspace(0, 1, 4)))
 
-
+    #plots lag and correlation
     #print(len(ee_pulsed), len(correlation), len(dee_pulsed), len(correlation_error))
     ax8.errorbar(ee_pulsed, correlation, xerr=dee_pulsed, yerr=correlation_error,
                  marker='.', linestyle='', color=next(color), linewidth=1.1, markersize=3.5)
@@ -3321,8 +3318,11 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     for el in (ax8,ax9):
         plot_energies(el,feline,ecycl)
 
+    # Shares the x-axis
     ax7.sharex(ax8)
     ax9.sharex(ax8)
+
+    # Put labels in the panels
     if mark_panels:
         posy=0.95
         for i, ax in enumerate([ax1, ax2, ax3,ax5, ax4, ax6, ax7_1, ax7, ax8,ax9]):
@@ -3335,6 +3335,8 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
             ax.text(posx, posy, '(' + string.ascii_lowercase[i] + ')', horizontalalignment='right',
                             verticalalignment='top', transform=ax.transAxes,
                             bbox=dict(facecolor='none', edgecolor='none', pad=pad))
+    
+    #Replace ticks
     from matplotlib import ticker        
     for ax in [ax2, ax5, ax6, ax9]:
         ax.set_xticks([ 4, 8, 10, 20, 40])
@@ -3348,9 +3350,10 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     fig.savefig(stem+'_summary_plot.pdf')
     tmp = stem+'_summary_plot.pdf'
     out_str = tmp.split('/')[-1]
-    print(latex_figure % (out_str, source, out_str.replace('.pdf','')))
-
-    #format_axes(fig)
+    with open(stem+'summary_plot.tex', 'w') as of:
+        of.write(latex_figure % (out_str, source, out_str.replace('.pdf','')))
+        print(latex_figure % (out_str, source, out_str.replace('.pdf','')))
+    
     return fig
 
 ## These functions should be moved to another project because they are of general intrest
