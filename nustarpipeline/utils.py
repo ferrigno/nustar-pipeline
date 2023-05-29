@@ -3284,10 +3284,10 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     
 
     # matrix, lag, corrs
-    # ax7 = fig.add_subplot(gs[0:8, 13:19])
-    # ax8 = fig.add_subplot(gs[8:14, 13:19])
-    # ax9 = fig.add_subplot(gs[14:20, 13:19])
-    # ax10 = fig.add_subplot(gs[0:8, -1])
+    # ax7 = fig.add_subplot(gs[0:7, 13:19])
+    # ax8 = fig.add_subplot(gs[7:13, 13:19])
+    # ax9 = fig.add_subplot(gs[13:20, 13:19])
+    # ax10 = fig.add_subplot(gs[0:7, -1])
 
     ax7 = fig.add_subplot(gs[5:11, 13:19])
     ax7_1 = fig.add_subplot(gs[0:5, 13:19])
