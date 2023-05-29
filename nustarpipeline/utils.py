@@ -2381,7 +2381,8 @@ def plot_matrix_as_lines(t, pp, dpp,
                          phase_on_y = False,
                          log_spacing=True,
                          annotate=True,
-                         double_plot=True):
+                         double_plot=True,
+                         x_axis_on_top=False):
     '''
 
     :param t: time or energy array
@@ -2411,16 +2412,23 @@ def plot_matrix_as_lines(t, pp, dpp,
     else:
         fig = plt.gcf()
 
+    if x_axis_on_top:
+        axis.tick_params(top=True, labeltop=True, bottom=False, labelbottom=False)
+        axis.xaxis.set_label_position('top')
+        x_range_addition = np.array([0.01,0.0])
+    else:
+        x_range_addition = np.array([0.01,0.0])
+
     if double_plot:
         phi = np.linspace(0, 2, 2*pt.shape[1])
         plot_pt = np.tile(pt, 2)
         plot_dpt = np.tile(dpt, 2)
-        x_range=[0,1.99]
+        x_range=np.array([0,2])+x_range_addition
     else:
         phi = np.linspace(0, 1, pt.shape[1])
         plot_pt = pt
         plot_dpt = dpt
-        x_range=[0,0.99]
+        x_range=np.array([0,1])+x_range_addition
 
     total_offset = 0
     from matplotlib.colors import hsv_to_rgb
@@ -3281,15 +3289,15 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     # ax9 = fig.add_subplot(gs[14:20, 13:19])
     # ax10 = fig.add_subplot(gs[0:8, -1])
 
-    ax7 = fig.add_subplot(gs[0:6, 13:19])
-    ax7_1 = fig.add_subplot(gs[6:11, 13:19])
-    ax7_2 = fig.add_subplot(gs[6:11, -1])    
+    ax7 = fig.add_subplot(gs[5:11, 13:19])
+    ax7_1 = fig.add_subplot(gs[0:5, 13:19])
+    ax7_2 = fig.add_subplot(gs[0:5, -1])    
     ax8 = fig.add_subplot(gs[11:15, 13:19])
     ax9 = fig.add_subplot(gs[15:20, 13:19])
-    ax10 = fig.add_subplot(gs[0:6, -1])
+    ax10 = fig.add_subplot(gs[5:11, -1])
 
     plot_matrix_as_lines(ee_pulsed, pp, dpp, axis=ax7_1, kind='E', n_lines=7, phase_on_y=True, log_spacing=True, 
-                         axis_legend=ax7_2, annotate=False,double_plot=False)
+                         axis_legend=ax7_2, annotate=False,double_plot=False, x_axis_on_top=True)
 
     cm = plot_matrix_as_image(ee_pulsed, pp, normalize=True, sliders=False,
                                     max_level=2, min_level=-2,
@@ -3308,7 +3316,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     ax9.errorbar(ee_pulsed, lag, xerr=dee_pulsed, yerr=lag_error,
                  marker='.', linestyle='', color=next(color), linewidth=1.1, markersize=3.5)
     ax9.set_xlabel('E [keV]')
-    ax9.set_ylabel('Lags [phase units]')
+    ax9.set_ylabel('Lag [phase units]')
     ax9.set_xscale(scale)
     for el in (ax8,ax9):
         plot_energies(el,feline,ecycl)
@@ -3317,7 +3325,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     ax9.sharex(ax8)
     if mark_panels:
         posy=0.95
-        for i, ax in enumerate([ax1, ax2, ax3,ax5, ax4, ax6, ax7, ax7_1, ax8,ax9]):
+        for i, ax in enumerate([ax1, ax2, ax3,ax5, ax4, ax6, ax7_1, ax7, ax8,ax9]):
             posx=0.15
             pad=3.0
             if i <= 1:
