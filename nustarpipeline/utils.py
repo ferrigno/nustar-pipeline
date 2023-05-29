@@ -2382,7 +2382,7 @@ def plot_matrix_as_lines(t, pp, dpp,
                          log_spacing=True,
                          annotate=True,
                          double_plot=True,
-                         x_axis_on_top=False):
+                         x_axis_on_top=False,cmap = plt.cm.magma):
     '''
 
     :param t: time or energy array
@@ -2433,8 +2433,8 @@ def plot_matrix_as_lines(t, pp, dpp,
     total_offset = 0
     from matplotlib.colors import hsv_to_rgb
     from cycler import cycler
-    colors = iter(plt.cm.inferno(np.linspace(0, 1, n_lines)))
-    plt.rc('axes', prop_cycle=(cycler('color', colors)))
+    colors = iter(cmap(np.linspace(0, 1, n_lines+1)))
+    #plt.rc('axes', prop_cycle=(cycler('color', colors)))
 
     if log_spacing:
         sample = 10**np.linspace(np.log10(t[0]),np.log10(t[-1]), n_lines)
@@ -2459,14 +2459,14 @@ def plot_matrix_as_lines(t, pp, dpp,
 
             if phase_on_y:
                 ebar = axis.errorbar(y+total_offset, phi, yerr=0.5 / pt.shape[1], xerr=dy, linestyle='-',
-                                marker='.', label=label)
+                                marker='.', label=label,color = next(colors))
                 if annotate:
                     axis.text(y[phi_min]+total_offset+0.3, phi[phi_min-2], label,
                          color=ebar[0].get_color())
         
             else:
                 ebar = axis.errorbar(phi, y+total_offset, xerr=0.5 / pt.shape[1], yerr=dy, linestyle='-',
-                                marker='.', label=label)
+                                marker='.', label=label,color = next(colors))
                 if annotate:
                     axis.text(phi[phi_max], y[phi_max]+total_offset+0.1, label,
                          color=ebar[0].get_color())
