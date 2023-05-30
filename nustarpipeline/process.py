@@ -3,7 +3,6 @@
 
 import sys
 import os
-from time import gmtime, strftime
 import glob
 
 import argparse
@@ -13,6 +12,9 @@ import logging
 from subprocess import Popen, PIPE, STDOUT
 from astroquery.simbad import Simbad
 import yaml
+import numpy as np
+import matplotlib.pyplot as plt
+
 
 # file_handler = logging.FileHandler(filename='nustar_process_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 # stdout_handler = logging.StreamHandler(sys.stdout)
@@ -47,9 +49,64 @@ def get_channel(e):
 
 	return int((e-1.6)/0.04)
 
+def rate_filter(time, rate, drate, level_down=0, level_up = 1e10, quantile=0.8, make_plot=True, 
+                far=1e-4, rate_label='rate', histo_bins=300, title=''):
+	'''
+rate_filter(self, typical_level=0.5, quantile=0.7,  make_plot=True, far=1e-3,
+                    tmin=0,tmax=1e12):
+This function prepares cleaned events by apllying a standard filter eliminating bins with FAR < far
+This is useful if one want to eliminate a peculiar part of an observation.
+The filter is controlled in the following way:
+- a Gaussian is fitted on LC data within the innner quantile (default=0.8) of the light curve
+- a limit is set on FAR, but it can be overrided by using the level_up and level_down parameters, which are the lowest/highest possible limit.
+It returns the limits and a handle to the figure (or None)
+	'''
+		
+	print(rate_filter.__doc__)
+
+	f = None
+	cmap = plt.cm.magma
+	colors = iter(cmap(np.linspace(0, 1, 4)))
+	col1=next(colors)
+	col2=next(colors)
+	col3=next(colors)
+	#col4=next(colors)
+	
+	if make_plot:
+		f, axes = plt.subplots(1, 2, figsize=(6, 6*(5**.5 - 1)/2.), sharey=True, gridspec_kw={'wspace': 0.0, \
+									'width_ratios': [3,1]})
+		axes[0].errorbar(time/1e3, rate, yerr=drate, linestyle='none', color=col1, ecolor=col1, 
+												alpha=0.75)
+		axes[0].set_ylabel(rate_label)
+		axes[0].set_xlabel('Time [ks]')
+		n_hist, edges, patches = axes[1].hist(rate, bins=histo_bins, density=True, facecolor=col1,
+												alpha=0.75, orientation='horizontal')
+		plt.suptitle(title)
+		
+	# x=(edges[0:-2]+edges[1:])/2
+	from scipy.stats import norm
+	ind = (rate <= np.quantile(rate, quantile)) & (rate >= np.quantile(rate, 1.-quantile))
+	(mu, sigma) = norm.fit(rate[ind])
+
+	y = norm.pdf(edges, mu, sigma)
+
+	fap = np.min([1. / len(rate), far])
+	tmp = norm.isf(fap, loc=mu, scale=sigma)
+	limit_up = np.min([level_up, tmp ])
+	limit_down = np.max([level_down, 2*mu-tmp])
+
+	if make_plot:
+		_ = axes[1].plot(y, edges, 'r--', linewidth=2)
+		_ = axes[1].axhline(limit_up, 0, 1, color=col2)
+		_ = axes[0].axhline(limit_up, 0, 1, color=col2)
+		_ = axes[1].axhline(limit_down, 0, 1, color=col3)
+		_ = axes[0].axhline(limit_down, 0, 1, color=col3)
+	
+	return limit_down, limit_up, f
+
 def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis.fits', 
                     in_level_down=0, in_level_up = 1e10, quantile=0.8, plot_file_name=None, 
-                    far=1e-4, histo_bins=300, time0=0):
+                    far=1e-4, histo_bins=300, time0=0, title=''):
 	"""Creates user GTI based on hisogram of rates
 
 	Args:
@@ -69,10 +126,9 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 	Returns:
 		_type_: _description_
 	"""	
-	import numpy as np
+	
 	from stingray.gti import create_gti_from_condition
 	from astropy.io import fits as pf
-	from . import utils
 
 	if plot_file_name is None:
 		make_plot=False
@@ -92,12 +148,13 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 		level_down = in_level_down
 		level_up = in_level_up
 
-	limit_down, limit_up, fig = utils.rate_filter(time, rate, drate, 
+	limit_down, limit_up, fig = rate_filter(time, rate, drate, 
                                        level_down=level_down, 
                                        level_up = level_up, 
                                        quantile=quantile, 
                                        make_plot=make_plot, 
-                                       far=far, rate_label=rate_label, histo_bins=histo_bins)
+                                       far=far, rate_label=rate_label, histo_bins=histo_bins,
+									   title=title)
     
 	new_gti = create_gti_from_condition(time, (rate > limit_down) & (rate < limit_up) )
 
@@ -105,10 +162,18 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 		ax = fig.axes[0]
 		start=new_gti[:,0]
 		stop=new_gti[:,1]
-		ax.axvspan(time[0], start[0], alpha=0.5, color='yellow')
+		cmap = plt.cm.magma
+		colors = cmap(np.linspace(0, 1, 4))
+		col4 = colors[2]
+		if time[0] < start[0]:
+			ax.axvspan(time[0]/1e3, start[0]/1e3, alpha=0.5, color=col4)
+			print(time[0]/1e3, start[0]/1e3,)
 		for ini, fin in zip(stop[0:-1], start[1:]):
-			ax.axvspan(ini, fin, alpha=0.5, color='yellow')
-		ax.axvspan(stop[-1], time[-1], alpha=0.5, color='yellow')
+			ax.axvspan(ini/1e3, fin/1e3, alpha=0.5, color=col4)
+			print(ini/1e3, fin/1e3)
+		if stop[-1] < time[-1]:
+			ax.axvspan(stop[-1]/1e3, time[-1]/1e3, alpha=0.5, color=col4)
+			print(stop[-1]/1e3, time[-1]/1e3)
 		fig.savefig(plot_file_name)
 
 	if len(new_gti.shape)>1:

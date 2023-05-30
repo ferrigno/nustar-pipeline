@@ -45,8 +45,8 @@ mcmc_latex_dict = {
     'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
     'gg2_center': '$E_\\mathrm{Cyc2}$',
     'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
-    'cstat' : '$\\chi^2_\\mathrm{red}$/d.o.f.',
-    'cstat_high' : '$\\chi^2_{\\mathrm{red},\\dagger}$/d.o.f.',
+    'cstat' : '$\\chi^2_\\mathrm{red,lo}$/d.o.f.',
+    'cstat_high' : '$\\chi^2_{\\mathrm{red},hi}$/d.o.f.',
     'e_turn' : '$E_\\mathrm{split}$',
     'deg_low' : '$n_\\mathrm{pol}^\\mathrm{(lo)}$',
     'deg_high' : '$n_\\mathrm{pol}^\\mathrm{(hi)}$',
@@ -1714,8 +1714,9 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         running_degree_pol = 1
     
     p_value = 0
+    old_p_value=0
 
-    while p_value <= threshold_p_value:
+    while p_value <= threshold_p_value and np.fabs(p_value - old_p_value) <  threshold_p_value/4 :
         poly_mod = PolynomialModel(prefix='poly_', degree=running_degree_pol)
         pars = poly_mod.guess(pf, x=en, degree=running_degree_pol)
         mod = poly_mod
@@ -1736,8 +1737,10 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         #initialfit = mod.eval(pars, x=en)
 
         out = mod.fit(pf, pars, x=en, weights = 1./dpf)
+        old_p_value = p_value
         p_value = 1 - chi2.cdf(x=out.chisqr, df = out.nfree)
-        logger.info('poly_deg %d chi2 %f dof %d p-value %f' % (running_degree_pol , out.chisqr, out.nfree, p_value))
+        logger.info('poly_deg %d chi2 %f dof %d p-value %g p-value difference %g' % \
+                     (running_degree_pol , out.chisqr, out.nfree, p_value, np.fabs(p_value - old_p_value)))
         running_degree_pol += 1
         if running_degree_pol >7:
             logger.info('Reached maximum polynomial degree')
@@ -2222,10 +2225,13 @@ def pf_rms_counts(x,dx, background=None, background_error=None):
     '''
     avg_cts=np.mean(x)
     dev = (np.array(x)-avg_cts)**2
-    devi = np.sum(dev-np.array(dx)**2)
+    devi = np.fabs(np.sum(dev-np.array(dx)**2))
     if background is not None and background_error is not None:
         avg_cts = subtract_background(avg_cts, background, background_error)
-    pf_rms_cts = (1./ avg_cts) * np.sqrt( devi/len(x) )
+    if avg_cts != 0:
+        pf_rms_cts = (1./ avg_cts) * np.sqrt( devi/len(x) )
+    else:
+        pf_rms_cts = 0
     return pf_rms_cts
 
 
@@ -2431,10 +2437,7 @@ def plot_matrix_as_lines(t, pp, dpp,
         x_range=np.array([0,1])+x_range_addition
 
     total_offset = 0
-    from matplotlib.colors import hsv_to_rgb
-    from cycler import cycler
     colors = iter(cmap(np.linspace(0, 1, n_lines+1)))
-    #plt.rc('axes', prop_cycle=(cycler('color', colors)))
 
     if log_spacing:
         sample = 10**np.linspace(np.log10(t[0]),np.log10(t[-1]), n_lines)
@@ -2643,54 +2646,6 @@ def align_phases(y, nbins=20, debug=False, distance_factor=1.5, margin=0.1, labe
             y[y<phase_division]+=1
             
     return y
-
-def rate_filter(time, rate, drate, level_down=0, level_up = 1e10, quantile=0.8, make_plot=True, 
-                far=1e-4, rate_label='rate', histo_bins=300):
-    '''
-rate_filter(self, typical_level=0.5, quantile=0.7,  make_plot=True, far=1e-3,
-                    tmin=0,tmax=1e12):
-This function prepares cleaned events by apllying a standard filter eliminating bins with FAR < far
-This is useful if one want to eliminate a peculiar part of an observation.
-The filter is controlled in the following way:
-- a Gaussian is fitted on LC data within the innner quantile (default=0.8) of the light curve
-- a limit is set on FAR, but it can be overrided by using the level_up and level_down parameters, which are the lowest/highest possible limit.
-It returns the limits and a handle to the figure (or None)
-        '''
-        
-    print(rate_filter.__doc__)
-
-    f = None
-    if make_plot:
-        f, axes = plt.subplots(1, 2)
-        axes[0].errorbar(time, rate, yerr=drate, linestyle='none')
-        axes[0].set_ylabel(rate_label)
-        #axes[0].set_title(self.target + ' ' + self.obs_id)
-        axes[0].set_xlabel('Time [s]')
-        n_hist, edges, patches = axes[1].hist(rate, bins=histo_bins, density=True, facecolor='green',
-                                              alpha=0.75)
-        axes[1].set_xlabel(rate_label)
-
-    # x=(edges[0:-2]+edges[1:])/2
-    from scipy.stats import norm
-    ind = (rate <= np.quantile(rate, quantile)) & (rate >= np.quantile(rate, 1.-quantile))
-    (mu, sigma) = norm.fit(rate[ind])
-
-    y = norm.pdf(edges, mu, sigma)
-
-    fap = np.min([1. / len(rate), far])
-    tmp = norm.isf(fap, loc=mu, scale=sigma)
-    limit_up = np.min([level_up, tmp ])
-    limit_down = np.max([level_down, 2*mu-tmp])
-
-    if make_plot:
-        _ = axes[1].plot(edges, y, 'r--', linewidth=2)
-        _ = axes[1].axvline(limit_up, 0, 1, color='cyan')
-        _ = axes[0].axhline(limit_up, 0, 1, color='cyan')
-        _ = axes[1].axvline(limit_down, 0, 1, color='blue')
-        _ = axes[0].axhline(limit_down, 0, 1, color='blue')
-        
-        
-    return limit_down, limit_up, f
 
 def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
                                    orbital_parameters = ['axsin', 'Eccentricity', 'periastron',
