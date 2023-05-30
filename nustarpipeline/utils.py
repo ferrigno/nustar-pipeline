@@ -46,7 +46,7 @@ mcmc_latex_dict = {
     'gg2_center': '$E_\\mathrm{Cyc2}$',
     'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
     'cstat' : '$\\chi^2_\\mathrm{red,lo}$/d.o.f.',
-    'cstat_high' : '$\\chi^2_{\\mathrm{red},hi}$/d.o.f.',
+    'cstat_high' : '$\\chi^2_\\mathrm{red,hi}$/d.o.f.',
     'e_turn' : '$E_\\mathrm{split}$',
     'deg_low' : '$n_\\mathrm{pol}^\\mathrm{(lo)}$',
     'deg_high' : '$n_\\mathrm{pol}^\\mathrm{(hi)}$',
@@ -71,8 +71,8 @@ mcmc_html_dict = {
     'gg2_amplitude': '<i>A</i><sub>Cyc2</sub>',
     'gg2_center': '<i>E</i><sub>Cyc2</sub>',
     'gg2_siggma': '&sigma;<sub>Cyc2</sub>',
-    'cstat' : '&chi;<sup>2</sup><sub>red</sub>/d.o.f.',
-    'cstat_high' : '&chi;<sup>2</sup><sub>red,&dagger;</sub>/d.o.f.',
+    'cstat' : '&chi;<sup>2</sup><sub>red,lo</sub>/d.o.f.',
+    'cstat_high' : '&chi;<sup>2</sup><sub>red,hi</sub>/d.o.f.',
     'e_turn' : '<i>E</i><sub>split</sub>',
     'deg_low' : '<i>n</i><sub>pol</sub><sup>(lo)</sup>',
     'deg_high' : '<i>n</i><sub>pol</sub><sup>(hi)</sup>',
@@ -2774,7 +2774,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
 
         if plot:
             import matplotlib.pyplot as plt
-            plt.figure()
+            plt.figure(figsize=(6, 6*(5**.5 - 1)/2.))
             plt.subplot(1, 2, 1)
             plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
             plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1],100),
@@ -3141,7 +3141,7 @@ latex_figure='''\\begin{figure*}
 def plot_all_paper(pp_in, dpp_in, ee_pulsed_in,dee_pulsed_in, pulsed_frac_in, dpulsed_frac_in, 
                    e_turn, pulsed_fit_low, pulsed_fit_high, noFe, forced_gaussian_centroids,
                    correlation_in, correlation_error_in,lag_in,lag_error_in,a1,phi1,a2,phi2,feline,ecycl,stem='', title='',
-                   ind_selected=None, scale='linear',mark_panels = True, source=''):
+                   ind_selected=None, scale='linear',mark_panels = True, source='', n_levels=20):
 
     """This function makes a global summary plot. It should be run at the end of the notebook as in the example below.
        Not for general purpose.
@@ -3253,7 +3253,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
 
     cm = plot_matrix_as_image(ee_pulsed, pp, normalize=True, sliders=False,
                                     max_level=2, min_level=-2,
-                                    n_levels=100, cmap=plt.cm.viridis, energy_on_y=False,
+                                    n_levels=n_levels, cmap=plt.cm.viridis, energy_on_y=False,
                                     axis=ax7, axis_cb=ax10, plot_big=True, scale=scale)
 
     color = iter(plt.cm.viridis(np.linspace(0, 1, 4)))
