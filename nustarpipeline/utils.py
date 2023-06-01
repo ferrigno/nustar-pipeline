@@ -1822,7 +1822,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
-                     stem='', high_part=True, latex_dict = mcmc_latex_dict, title='', read=True):
+                     stem='', high_part=True, latex_dict = mcmc_latex_dict, title='', read=True, para_hash=''):
     '''
     this function explore the posterior parameter space obtained with a previous fit
     using mcmc
@@ -1856,6 +1856,8 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         the base outpt file, if == '' then no output 
     read :
         if False it forces recumputation, if true, it tries to read output (experimental)
+    para_hash :
+        a unique hash to encode all used input parameters for output of json and fits dumps
     Returns
     -------
     explore: lmfit.minimizer.MinimizerResult (result of the minimization using emcee)
@@ -1866,7 +1868,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     from astropy.table import Table
     import json
 
-    output_base = stem + '_posterior'
+    output_base = stem + para_hash + '_posterior'
     if high_part:
         output_base += '-high'
     else:
@@ -2784,13 +2786,14 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
             plt.title('correlation')
             plt.axvline(lag[-1])
             plt.axhline(correlation[-1])
+            plt.xlabel('Phase bin')
             plt.subplot(1, 2, 2)
             plt.plot(x, label='Pulse', color='blue')
             plt.plot(y, linestyle='--', label='Average', color='orange')
             plt.title('Pulse and average')
+            plt.xlabel('Phase bin')
             plt.legend()
             
-
     lag = np.array(lag) / n_pulse
 
     return lag, np.array(correlation)
