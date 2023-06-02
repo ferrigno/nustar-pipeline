@@ -3480,7 +3480,7 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
     """    
     import pyxmmsas as pysas
 
-    if os.patht.isfile(fname) is False:
+    if os.path.isfile(fname) is False:
         raise FileExistsError(fname + ' does not exist, run the epoch foldding first')   
     x = np.loadtxt(fname, dtype=np.double)
 
