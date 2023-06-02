@@ -3463,3 +3463,36 @@ def get_value_from_papermill_dict(oo):
         
     return cast_type(t, val_str)
 
+def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=False):
+    """Gets the frequency of period formatted as a latex string or not from the
+    run of epoch folding in timingsuite (see utils.get_efold_frequency)
+
+
+    Args:
+        fname (str, optional): file name of the output. Defaults to 'obs_lc/ef_pipe_res.dat'.
+        raw (bool, optional): if true return a 2-tuple of numbers, if False a latex-formatted string. Defaults to False.
+        frequency (bool, optional): If true returns frequency, if false period. Defaults to False.
+
+    Returns:
+        2-tuple or string: 
+            2-tuple:  (x, dx) where x and dx anre period with uncertainty or frequency with uncertainty
+            string: a latex-formatted string to be inserted in a table
+    """    
+    import pyxmmsas as pysas
+
+    if os.patht.isfile(fname) is False:
+        raise FileExistsError(fname + ' does not exist, run the epoch foldding first')   
+    x = np.loadtxt(fname, dtype=np.double)
+
+    if frequency:
+        if raw:
+            return (x[2], x[3])
+        else:
+            format_str = pysas.get_format_string(x[4], x[5], x[5])
+            return format_str % x[2] + ' & $\\pm$ ' + format_str % x[3]
+    else:
+        if raw:
+            return (x[4], x[5])
+        else:
+            format_str = pysas.get_format_string(x[4], x[5], x[5])
+            return format_str % x[4] + ' & $\\pm$ ' + format_str % x[5]
