@@ -1869,10 +1869,15 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     import json
 
     output_base = stem + para_hash + '_posterior'
+    output_base_nohash = stem + '_posterior'
+    
     if high_part:
         output_base += '-high'
+        output_base_nohash += '-high'
+        
     else:
         output_base += '-low'
+        output_base_nohash += '-low'
     
     if read and os.path.isfile(output_base+'.json') and os.path.isfile(output_base+'.fits'):
         logger.warning('Experiemntal reconstruction of object, it assumes the same call as for construction')
@@ -2005,7 +2010,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
             index_title = int(np.floor(np.sqrt(len(axes))/2.))
             axes[index_title].set_title(title)
         if stem != '':
-            emcee_plot.savefig(output_base+'_corner.pdf')
+            emcee_plot.savefig(output_base_nohash+'_corner.pdf')
             
     else:
         emcee_plot = None
