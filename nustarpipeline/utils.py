@@ -251,7 +251,21 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
 
     return x[2]
 
-def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None, nyquist_factor=1, min_frequency=1e-4, max_frequency=10.):
+ls_command='''13
+%s
+%s
+%s
+1
+n
+2
+2
+4
+lc_ls_%s
+n
+'''
+
+
+def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None, min_frequency=1e-4, max_frequency=10., orbitfile=None):
     """It uses the Lomb-Scargle periodogram to find a range of spin frequencies to explore
         to find a reliable periodicity
 
@@ -259,7 +273,6 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
         filename (_type_): name of the light curve in fits format to load
         freq_search_interval (float, optional): it will provide a search interval from (1-/+freq_search_interval) of the peak. Defaults to 0.2.
         plot_filename (str, optional): the name of output plot file. Defaults to None to avoid plotting.
-        nyquist_factor (int, optional): Lomb Scargle nymquist factor, see https://docs.astropy.org/en/stable/timeseries/lombscargle.html. Defaults to 1.
         min_frequency (float, optional): it will search peaks only above this frequency (to avoid red-noise). Defaults to 1e-4
         max_frequency (float, optional): it will search peaks only below this frequency (to avoid red-noise). Defaults to 10
 
@@ -267,16 +280,31 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
         nu_start, nu_stop: minimum and maximum frequencies to search
     """    
 
-    import hratio
-    lc_unbinned = hratio.light_curve()
-    lc_unbinned.read_from_fits(filename=filename)
-    from astropy.timeseries import LombScargle
-    max_freq = 0.5/lc_unbinned._timedel_
-    min_freq = max(1e-4,1./(lc_unbinned._tstop_ - lc_unbinned._tstart_ ))
+    # import hratio
+    # lc_unbinned = hratio.light_curve()
+    # lc_unbinned.read_from_fits(filename=filename)
+    # from astropy.timeseries import LombScargle
+    # max_freq = 0.5/lc_unbinned._timedel_
+    # min_freq = max(1e-4,1./(lc_unbinned._tstop_ - lc_unbinned._tstart_ ))
     #frequencies = np.arange(min_freq, max_freq, min_freq)
     #power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).power(frequencies)
-    frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
+    #frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
     
+    if orbitfile is None:
+        binary_flag = 'n'
+        str_orbitfile = 'none.dat'
+    else:
+        binary_flag = 'y'
+        str_orbitfile = orbitfile
+
+    with open('timing_cmd.txt', 'w') as ff:
+        ff.write(ls_command % (filename, binary_flag, str_orbitfile, "auto"))
+
+    run()
+
+    frequencies, power =np.loadtxt('lc_ls_auto.qdp', unpack=True, skiprows=6)
+
+
     mask = (frequencies >= min_frequency) & (frequencies <= max_frequency)
     max_freq = frequencies[mask][np.argmax(power[mask])]
     nu_start = max_freq * (1.-freq_search_interval)
