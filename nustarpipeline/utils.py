@@ -2606,7 +2606,7 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         
     return err_a, err_phi
 
-def align_phases(y, nbins=20, debug=False, distance_factor=1.5, margin=0.1, label=None):
+def align_phases(y, nbins=20, debug=False, distance_factor=2, margin=0.5, label=None):
     """align_phases: tries to align phases by building an histogram of phases.
     If only one peak is found, it is considered as a phae shiter only if it is 
     - in 0-margin(0.1) phases higher than 0.1+margin are shifted by -1
