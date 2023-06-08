@@ -1181,7 +1181,7 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
         dA2s.append(dA[1])
 
 
-    phi0=align_phases(np.array(phases))
+    phi0=align_phases(np.array(phases),margin=margin, debug=debug, distance_factor=distance_factor)
     phi0_2=align_phases(np.array(phases2),margin=margin, debug=debug, distance_factor=distance_factor)
 
     if output_file is not None:
