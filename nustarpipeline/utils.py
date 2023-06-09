@@ -1447,8 +1447,8 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         n_gauss=0 
     else:
         center=[[6.5, 5.5, 7.5]]
-        sigma=[[0.2,0,2.0]]
-        amplitude=[[0,-1,1]]
+        sigma=[[0.2,0.0,2.0]]
+        amplitude=[[0.,-1.,1.]]
         n_gauss=1
 
     
@@ -1492,10 +1492,10 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
             if len(forced_gaussian_sigmas) == len(forced_gaussian_centroids):
                 sigma += [[ee,0,2*ee] for ee in forced_gaussian_sigmas ]
             else:
-                sigma = [[1+0*ee,0,3] for ee in forced_gaussian_centroids]
+                sigma = [[1+0*ee,0,5] for ee in forced_gaussian_centroids]
             
             if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids):
-                amplitude += [[ee,-2*ee,4*ee] for ee in forced_gaussian_amplitudes ]
+                amplitude += [[ee,-4*np.abs(ee),2*np.abs(ee)] for ee in forced_gaussian_amplitudes ]
             else:
                 amplitude = [[0*ee,-2,2] for ee in forced_gaussian_centroids ]
             n_gauss = len(center)
@@ -3041,8 +3041,8 @@ def literature_to_dict(dict_name, fe=None, cyc=None):
             val = [x, x, x ]
         return val
     
-    def get_para(pp, cyc_flag=True):
-        base_name = 'g1_'
+    def get_para(pp, cyc_flag=True, index=1):
+        base_name = 'g%d_' %  index
         tmp_dict = {base_name+'center': pp[0],
                     base_name+'sigma': pp[1],
                     base_name+'amplitude': pp[2]}
@@ -3057,7 +3057,9 @@ def literature_to_dict(dict_name, fe=None, cyc=None):
     if fe is not None:
         out_dict[dict_name].update(get_para(fe, False))
     if cyc is not None:
-        out_dict[dict_name].update(get_para(cyc, True))
+        n_lines = int(np.floor(len(cyc)/3))
+        for i in range(n_lines):
+            out_dict[dict_name].update(get_para(cyc, True, i+1))
 
     return out_dict
     
@@ -3148,11 +3150,17 @@ def plot_energies(axes,feline,ecycl):
         feline (list (2 el)): central value and semi-width
         ecycl (list (2 el)): central value and semi-width
     """    
-    colors = plt.cm.viridis(np.linspace(0,1,7))
-    col_e = colors[4]
-    col_fe = colors[5]
+    n_colors = 7
     if ecycl is not None:
-        axes.axvspan(ecycl[0] - ecycl[1], ecycl[0] + ecycl[1], alpha=0.5, color=col_e)
+        n_colors += int(len(ecycl-2)/2)
+    colors = plt.cm.viridis(np.linspace(0,1,n_colors))
+    
+    col_fe = colors[4]
+    if ecycl is not None:
+        n_lines = int(len(ecycl)/2)
+        for i in range(n_lines):
+            col_e = colors[5+i]
+            axes.axvspan(ecycl[0+2*i] - ecycl[1+2*i], ecycl[0+2*i] + ecycl[1+2*i], alpha=0.5, color=col_e)
     if feline is not None:
         axes.axvspan(feline[0] - feline[1], feline[0] + feline[1], alpha=0.5, color=col_fe)
 
