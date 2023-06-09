@@ -202,8 +202,8 @@ def literature_to_dict(dict_name, fe=None, cyc=None):
             val = [x, x, x ]
         return val
     
-    def get_para(pp, cyc_flag=True, index=1):
-        base_name = 'g%d_' %  index
+    def get_para(pp, cyc_flag=True, index=0):
+        base_name = 'g%d_' %  (index + 1)
         tmp_dict = {base_name+'center': pp[0+3*index],
                     base_name+'sigma': pp[1+3*index],
                     base_name+'amplitude': pp[2+3*index]}
@@ -220,7 +220,7 @@ def literature_to_dict(dict_name, fe=None, cyc=None):
     if cyc is not None:
         n_lines = int(np.floor(len(cyc)/3))
         for i in range(n_lines):
-            out_dict[dict_name].update(get_para(cyc, True, i+1))
+            out_dict[dict_name].update(get_para(cyc, True, i))
 
     return out_dict
 
