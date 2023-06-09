@@ -133,7 +133,7 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
         out_dict[dict_name].update({'cstat' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
     return out_dict
 
-def merge_dicts(out_name, dict_list, patterns):
+def merge_dicts(out_name, dict_list, patterns=None, patterns_to_exclude=None):
     """Merge dictionaries of parameters
 
     Args:
@@ -145,6 +145,23 @@ def merge_dicts(out_name, dict_list, patterns):
         dict: the merged dictionary
     """    
     
+    if patterns is None:
+        patterns=[]
+        for dd in dict_list:
+            for k1, i1 in dd.items():
+                for kk in i1.keys():
+                    patterns.append(kk)
+    
+    if patterns_to_exclude is not None:
+        new_patterns =[]
+        
+        for kk in patterns:
+            for k1 in patterns_to_exclude:
+                if k1 not in kk:
+                    new_patterns.append(kk)
+
+        patterns = sorted(list(set(new_patterns)))
+
     new_dict = {out_name: {}}
     for dd in dict_list:
         for k1, i1 in dd.items():
