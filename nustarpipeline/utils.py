@@ -36,15 +36,31 @@ mcmc_latex_dict = {
     'poly_c5' : '$c_5$',
     'poly_c6' : '$c_6$',
     'poly_c7' : '$c_7$',
+
     'g1_amplitude': '$A_\\mathrm{Fe}$',
     'g1_center': '$E_\\mathrm{Fe}$',
     'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
+    
     'gg1_amplitude': '$A_\\mathrm{Cyc}$',
     'gg1_center': '$E_\\mathrm{Cyc}$',
     'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
+    
     'gg2_amplitude': '$A_\\mathrm{Cyc2}$',
     'gg2_center': '$E_\\mathrm{Cyc2}$',
     'gg2_siggma': '$\\sigma_\\mathrm{Cyc2}$',
+    
+    'gg3_amplitude': '$A_\\mathrm{Cyc3}$',
+    'gg3_center': '$E_\\mathrm{Cyc3}$',
+    'gg3_siggma': '$\\sigma_\\mathrm{Cyc3}$',
+
+    'gg4_amplitude': '$A_\\mathrm{Cyc4}$',
+    'gg4_center': '$E_\\mathrm{Cyc4}$',
+    'gg4_siggma': '$\\sigma_\\mathrm{Cyc4}$',
+
+    'gg5_amplitude': '$A_\\mathrm{Cyc5}$',
+    'gg5_center': '$E_\\mathrm{Cyc5}$',
+    'gg5_siggma': '$\\sigma_\\mathrm{Cyc5}$',
+
     'cstat' : '$\\chi^2_\\mathrm{red,lo}$/d.o.f.',
     'cstat_high' : '$\\chi^2_\\mathrm{red,hi}$/d.o.f.',
     'e_turn' : '$E_\\mathrm{split}$',
@@ -68,9 +84,23 @@ mcmc_html_dict = {
     'gg1_amplitude': '<i>A</i><sub>Cyc</sub>',
     'gg1_center': '<i>E</i><sub>Cyc</sub>',
     'gg1_siggma': '&sigma;<sub>Cyc</sub>',
+    
     'gg2_amplitude': '<i>A</i><sub>Cyc2</sub>',
     'gg2_center': '<i>E</i><sub>Cyc2</sub>',
     'gg2_siggma': '&sigma;<sub>Cyc2</sub>',
+
+    'gg3_amplitude': '<i>A</i><sub>Cyc3</sub>',
+    'gg3_center': '<i>E</i><sub>Cyc3</sub>',
+    'gg3_siggma': '&sigma;<sub>Cyc3</sub>',
+
+    'gg4_amplitude': '<i>A</i><sub>Cyc4</sub>',
+    'gg4_center': '<i>E</i><sub>Cyc4</sub>',
+    'gg4_siggma': '&sigma;<sub>Cyc4</sub>',
+
+    'gg5_amplitude': '<i>A</i><sub>Cyc5</sub>',
+    'gg5_center': '<i>E</i><sub>Cyc5</sub>',
+    'gg5_siggma': '&sigma;<sub>Cyc5</sub>',
+
     'cstat' : '&chi;<sup>2</sup><sub>red,lo</sub>/d.o.f.',
     'cstat_high' : '&chi;<sup>2</sup><sub>red,hi</sub>/d.o.f.',
     'e_turn' : '<i>E</i><sub>split</sub>',
