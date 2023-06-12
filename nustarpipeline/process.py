@@ -248,7 +248,7 @@ def extract_counts(img, nominal_y, nominal_x, pix_region):
 	return phot_table['aperture_sum'].data[0]  # , aperture.area
 
 def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surface_brightness=1, use_max_coord = False, n_bins=10, 
-						min_psf = 0.1, max_psf = 2, forced_r_pix = 0, back_offset = 3, make_plots=True):
+						min_psf = 0.1, max_psf = 2, forced_r_pix = 0, back_offset = 2, make_plots=True):
 	from astropy.io import fits as pf
 	from astropy.wcs import WCS
 	import numpy as np
@@ -289,12 +289,15 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 	f_header.close()
 
 	ind_max = np.unravel_index(np.argmax(image, axis=None), image.shape)
-	print("Image maximum is at ", my_wcs.wcs_pix2world(ind_max[1], ind_max[0], 0))
+	max_ima_coord = my_wcs.wcs_pix2world(ind_max[1], ind_max[0], 0)
+	logger.info("Image the maximum is at %f %f", max_ima_coord[0], max_ima_coord[1])
 
 	if use_max_coord:
+		logger.info("Using maximum of image as center of source image")
 		nominal_x = ind_max[1]
 		nominal_y = ind_max[0]
 	else:
+		logger.info("Using the nominal source coordinates of image as center of source image")
 		nominal_x, nominal_y = my_wcs.all_world2pix(ra, dec, 0)
 		
 	centre_x, centre_y = my_wcs.all_world2pix(ra_pnt, dec_pnt, 0)
@@ -305,7 +308,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 
 	if make_plots:
 		fig1 = plt.figure()
-		ax = plt.subplot(projection=my_wcs)
+		ax = plt.subplot() #projection=my_wcs)
 		minv, maxv = np.percentile(image, [5, 95])
 		img_norm = ImageNormalize(image, vmin=minv, vmax=maxv, stretch=LogStretch(10))
 		plt.imshow(image, norm=img_norm)  # , vmin=-2.e-5, vmax=2.e-4, origin='lower')
@@ -357,7 +360,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 	for i in range(2, len(c_net)):
 		last_ind = i
 		if c_net[i] >= np.mean(c_net[i - 2:i - 1]):
-			print('found change of slope in PSF at index %d' % i)
+			logger.info('found change of slope in PSF at index %d' % i)
 			break
 
 	real_psf = np.array([extract_counts(image, nominal_y, nominal_x, x) for x in r_psf])
@@ -395,7 +398,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 
 		ax_2[1].plot(r_psf, s_n / s_n.max(), color='cyan', label='S/N')
 
-		ax_2[1].grid(b=True)
+		ax_2[1].grid(True)
 		ax_2[1].legend()
 
 	ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
@@ -411,20 +414,20 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 	r_max = r_psf[ind_95]
 	c_max = c_net[ind_95]
 
-	print("Optimal inclusion is r=%.1f +/- %.1f with %.1f cts/pix " % (r_max, delta_r / 2, c_max))
-	print("Cumulative PSF is %.2f" % norm_cum_sum[ind_95])
+	logger.info("Optimal inclusion is r=%.1f +/- %.1f with %.1f cts/pix " % (r_max, delta_r / 2, c_max))
+	logger.info("Cumulative PSF is %.2f" % norm_cum_sum[ind_95])
 
 	if r_max < min_psf*pix_region:
-		print('r_max is lower than %.1f' % min_psf)
+		logger.info('r_max is lower than %.1f' % min_psf)
 		r_max = min_psf
 
 	if r_max > max_psf * pix_region:
-		print('r_max is larger than %.1f' % max_psf)
+		logger.info('r_max is larger than %.1f' % max_psf)
 		r_max = max_psf
 
 	if forced_r_pix > 0:
 		r_max = forced_r_pix
-		print("Input forced radius for extraction region at %.1f" % r_max)
+		logger.info("Input forced radius for extraction region at %.1f" % r_max)
 
 	if make_plots:
 		# plt.scatter(r_max,c_max,s=60,marker='x', color='red')
@@ -436,11 +439,92 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 	back_offset *= r_max / distance 
 	back_x = centre_x + back_offset * (centre_x - nominal_x)
 	back_y = centre_y + back_offset * (centre_y - nominal_y)
+	logger.info('Source image coordinates are %f %f', nominal_x, nominal_y)
+	logger.info('Aim point image coordinates are %f %f', centre_x, centre_y)
+	logger.info('Background reg. image coordinates are %f %f', back_x, back_y)
+	logger.info('Image shape is %d %s', image.shape[0], image.shape[1])
+	
+	x_bary=0.0
+	y_bary=0.0
+	min_y=10000
+	x_min_y = 0
+	min_x=10000
+	y_min_x = 0
+	max_x=0
+	y_max_x = 0
+	max_y=0
+	x_max_y = 0
+
+	count = 0
+	
+	for x in range(image.shape[0]):
+		for y in range(image.shape[1]):
+			if image[y,x]>0:
+				count += 1
+				x_bary+=1.0*x
+				y_bary+=1.0*y
+				if x < min_x:
+					min_x = x
+					y_min_x = y
+				if y < min_y:
+					min_y = y
+					x_min_y = x
+				if x > max_x:
+					max_x = x
+					y_max_x = y
+				if y > max_y:
+					max_y = y
+					x_max_y = x
+
+
+	x_bary/=count
+	y_bary/=count
+
+	logger.info('Image barycenter is %f %f', x_bary, y_bary)
+	logger.info('min_x %d , min_y %d , max_x %d . max_y %d' , min_x, min_y, max_x, max_y)
+	logger.info('y_min_x %d , x_min_y %d , y_max_x %d . x_max_y %d' , y_min_x, x_min_y, y_max_x, x_max_y)
+
+	vertexes = [ (min_x, y_min_x), (x_max_y, max_y) , (max_x, y_max_x) , (x_min_y, min_y) ] 
+
+	vertex_distances = []
+
+	for i, (x,y) in enumerate(vertexes):
+		vertex_distances.append(np.sqrt( (x - nominal_x)**2 + (y - nominal_y)**2 ))
+		logger.info('Vertex %d %d %d %f', i, x, y, vertex_distances[-1])
+		if make_plots:
+			ax.scatter(x,y, s=40, marker='+', color='cyan')
+			ax.text(x,y, '%d %.1f %.1f' %(i,x,y), color='white')
+
+	src_vertex = np.argmin(vertex_distances)
+	logger.info('src_vertex %d', src_vertex)
+
+	back_vertex = src_vertex+2
+
+	if back_vertex >= 4:
+		back_vertex -= 4
+
+	logger.info('back_vertex %d', back_vertex)
+
+	# m = ( ) / ( )
+	# logger.info('m %f' , m )
+	alpha = np.arctan2( vertexes[src_vertex][1] - vertexes[back_vertex][1],  vertexes[src_vertex][0] - vertexes[back_vertex][0])
+	logger.info('alpha %f' % (alpha *180 / np.pi))
+
+	back_x = vertexes[back_vertex][0] + np.cos(alpha) * pix_region * (np.sqrt(2)+0.1)
+	back_y = vertexes[back_vertex][1] + np.sin(alpha) * pix_region * (np.sqrt(2)+0.1)
+
+	logger.info("back_x back_y = %f %f", back_x, back_y)
+
 	if make_plots:
+		ax.scatter(centre_x, centre_y, s=40, marker='+', color='black')
+		ax.scatter(x_bary, y_bary, s=40, marker='*', color='blue')
+		
 		circle = plt.Circle([back_x, back_y], pix_region, color='white', fill=False)
 		ax.add_artist(circle)
 		circle = plt.Circle([nominal_x, nominal_y], r_max, color='red', fill=False)
 		ax.add_artist(circle)
+		fig1.savefig('RegionImage.png')
+		fig2.savefig('EnclosureGraph.png')
 	
 	r_max_arcsec = r_max * scale_matrix[1, 1] * 3600.
 	ra_back, dec_back = my_wcs.all_pix2world(back_x,back_y, 0)
@@ -584,9 +668,10 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		# logfile.close()
 
 	if region_flag:
+		
 		if not os.path.isdir(outdir_pipeline):
-			logger.error("You need to have processed the pipeline before spectral extraction. Folder %s does not exist" % (
-				outdir_pipeline))
+			logger.error("You need to have processed the pipeline before spectral extraction. Folder %s does not exist in %s" % (
+				outdir_pipeline, os.getcwd()))
 			return 1
 		outdir = outdir_base + "_spec"
 		outdir_pipeline = outdir_base + "_pipeline"
@@ -664,7 +749,9 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 			logger.warning("Please check the regions for FPMA")
 
 			if J_A is None or J_B is None:
-				raise RuntimeError('We need a JS9 display for FPMA and FPMB to check regions and events, leave ds9_flag=False to use ds9')
+				logger.warning('We need a JS9 display for FPMA and FPMB to check regions and events, leave ds9_flag=False to use ds9')	
+				#raise RuntimeError('We need a JS9 display for FPMA and FPMB to check regions and events, leave ds9_flag=False to use ds9')
+				return 0
 			J_A.Load(outdir_pipeline + "/imaA.fits")
 			J_A.LoadRegions(src_regionA)
 			J_A.LoadRegions(bkg_regionA)
@@ -905,7 +992,8 @@ def process_notebook():
 	parser.add_argument("--in_yaml", help="yaml file with parameters (to be found in OBSID, or relative path)", type=str, default='none')
 	parser.add_argument("--select_nb", help="Select the last nb with pattern ep_??_*", action='store_true')
 	parser.add_argument("--min_sn_matrix", help="Minimum S/N to rebin matrixes", type=float, default=-1)
-	parser.add_argument("--use_nb2workflow", help="If running the notebook as ", action='store_true')	
+	parser.add_argument("--use_nb2workflow", help="If running the notebook as ", action='store_true')
+	parser.add_argument("--set_cwd", help="Set the folder when the nb should be run", type=str, default=os.getcwd())
 
 	if len(sys.argv) == 1:
 		parser.print_help()
@@ -925,7 +1013,7 @@ def process_notebook():
 		print(obsid + ' has not been processed, return quitly')
 		return 0
 
-	print('We are in ' + os.getcwd())
+	logger.info('We are in ' + os.getcwd())
 	base_nb = args.basenb[0]
 	if (not os.path.isfile(base_nb)):
 		logger.error("The base notebook you specified does not exist "+base_nb)
@@ -939,11 +1027,11 @@ def process_notebook():
 	if args.select_nb:
 		my_nb = get_last_file('*.ipynb')
 		if p.match(my_nb):
-			print(f'Using {my_nb}')
+			logger.info(f'Using {my_nb}')
 			local_nb_parameters.update(get_parameter_dict(my_nb))
 		else:
 			if p1.match(my_nb):
-				print(f'Using {my_nb}')
+				logger.info(f'Using {my_nb}')
 				local_nb_parameters.update(get_parameter_dict(my_nb))
 			else:
 				print(f'not using {my_nb}')
@@ -967,6 +1055,9 @@ def process_notebook():
 	if args.min_sn_matrix != -1:
 		local_nb_parameters.update({'min_sn_matrix' : args.min_sn_matrix})
 
+	cwd = args.set_cwd
+	logger.info('We will run the notebook in "%s"' % cwd)
+
 	now = datetime.now().strftime("%Y_%m_%d_%H_%M_%S")
 	basename = os.path.basename(base_nb).replace('.ipynb','')
 	output_mosaics_notebook_path = basename+f'_output_{now}.ipynb'
@@ -988,7 +1079,8 @@ def process_notebook():
 				'notebook_to_run.ipynb',
 				output_mosaics_notebook_path,
 				parameters=local_nb_parameters,
-				log_output=True
+				log_output=True,
+				cwd=cwd
 			)	
 		os.remove('notebook_to_run.ipynb')
 
