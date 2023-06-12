@@ -1793,7 +1793,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         explore.chain = new_array   
         explore.params = lmfit.Parameters()
         explore.params.loads(json_string)
-        tmp_var_names = [pp for pp in explore.params]
+        tmp_var_names = [pp for pp in explore.params if '_fwhm' not in pp and '_height' not in pp]
         var_names = [tmp_var_names[i] for i in range(n_pars)]
         # print(var_names, len(var_names))
         explore.var_names = var_names
@@ -2160,7 +2160,6 @@ def pulse_fraction_from_data_min_max(x,dx, background=None, background_error=Non
     return pulsed_frac, dpulsed_frac
 import matplotlib.cm
 
-        
 
 def get_fourier_coeff(pulse, n=2):
     """returns the first n Fourier coefficients in polar form
