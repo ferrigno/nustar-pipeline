@@ -2330,6 +2330,9 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     html = requests.get(url).content
     soup = BeautifulSoup(html)
     orbit_table = soup.find('table', attrs={'border': 2})
+    if orbit_table is None:
+        logger.warning('Could not find at table in the page %s no orbit file written' % url)
+        return None
     trs = orbit_table.find_all('tr')
 
     #removes the first row as it contains the table title
