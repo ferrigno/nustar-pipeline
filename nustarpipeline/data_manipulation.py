@@ -118,12 +118,20 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
     
     out_dict = { dict_name : {} }
     
-    for kk in quantiles.keys():
-        
+    for kk in quantiles.keys():       
         if high_part:
             key_name = kk.replace('g','gg')
         else:
-            key_name = kk
+            if kk.startswith('g2_'):
+                key_name = kk.replace(('g2', 'gg1'))
+            elif kk.startswith('g3_'):
+                key_name = kk.replace(('g3', 'gg2'))
+            elif kk.startswith('g4_'):
+                key_name = kk.replace(('g4', 'gg3'))
+            elif kk.startswith('g5_'):
+                key_name = kk.replace(('g5', 'gg4'))
+            else:
+                key_name = kk
         out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
     if cstat_obj is None:
         cstat_obj = my_chain
@@ -191,15 +199,22 @@ def literature_to_dict(dict_name, fe=None, cyc=None):
     """    
     out_dict = { dict_name : {} }
     def get_values(en):
-        if len(en) > 1:
-            x = float(en[0])
-            x_l = x - np.abs(float(en[1]))
-            x_h = x + np.abs(float(en[2]))
-            
-            val = [x, x_l, x_h ]
+        if isinstance(en, list):
+            if len(en) > 1:
+                x = float(en[0])
+                x_l = x - np.abs(float(en[1]))
+                x_h = x + np.abs(float(en[2]))
+                
+                val = [x, x_l, x_h ]
+            elif len(en) == 1 :
+                x = float(en[0])
+                val = [x, x, x ]
+            else:
+                x=-1
+                val = [x, x, x ]
         else:
-            x = float(en)
-            val = [x, x, x ]
+            val = [en, en, en]
+
         return val
     
     def get_para(pp, cyc_flag=True, index=0):
