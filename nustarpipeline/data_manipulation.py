@@ -18,7 +18,21 @@ mcmc_latex_dict = {
     'g1_amplitude': '$A_\\mathrm{Fe}$',
     'g1_center': '$E_\\mathrm{Fe}$',
     'g1_sigma': '$\\sigma_\\mathrm{Fe}$',
+
+    #This is for the case of fit of only one line (still missing case of no iron)
+    'g2_amplitude': '$A_\\mathrm{Cyc}$',
+    'g2_center': '$E_\\mathrm{Cyc}$',
+    'g2_sigma': '$\\sigma_\\mathrm{Cyc}$',
     
+    'g3_amplitude': '$A_\\mathrm{Cyc2}$',
+    'g3_center': '$E_\\mathrm{Cyc2}$',
+    'g3_sigma': '$\\sigma_\\mathrm{Cyc2}$',
+    
+    'g4_amplitude': '$A_\\mathrm{Cyc3}$',
+    'g4_center': '$E_\\mathrm{Cyc3}$',
+    'g4_sigma': '$\\sigma_\\mathrm{Cyc3}$',
+
+
     'gg1_amplitude': '$A_\\mathrm{Cyc}$',
     'gg1_center': '$E_\\mathrm{Cyc}$',
     'gg1_siggma': '$\\sigma_\\mathrm{Cyc}$',
@@ -123,13 +137,13 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
             key_name = kk.replace('g','gg')
         else:
             if kk.startswith('g2_'):
-                key_name = kk.replace(('g2', 'gg1'))
+                key_name = kk.replace('g2', 'gg1')
             elif kk.startswith('g3_'):
-                key_name = kk.replace(('g3', 'gg2'))
+                key_name = kk.replace('g3', 'gg2')
             elif kk.startswith('g4_'):
-                key_name = kk.replace(('g4', 'gg3'))
+                key_name = kk.replace('g4', 'gg3')
             elif kk.startswith('g5_'):
-                key_name = kk.replace(('g5', 'gg4'))
+                key_name = kk.replace('g5', 'gg4')
             else:
                 key_name = kk
         out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
