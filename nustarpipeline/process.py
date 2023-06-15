@@ -523,8 +523,8 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 		ax.add_artist(circle)
 		circle = plt.Circle([nominal_x, nominal_y], r_max, color='red', fill=False)
 		ax.add_artist(circle)
-		fig1.savefig('RegionImage.png')
-		fig2.savefig('EnclosureGraph.png')
+		fig1.savefig('RegionImage_%s.png' % unit)
+		fig2.savefig('EnclosureGraph_%s.png' % unit)
 	
 	r_max_arcsec = r_max * scale_matrix[1, 1] * 3600.
 	ra_back, dec_back = my_wcs.all_pix2world(back_x,back_y, 0)
@@ -940,6 +940,7 @@ import shutil
 import re
 from datetime import datetime
 
+#This is incomplete, it was reimplemented in data_manipulation
 def get_parameter_dict(nb_fname):
     master_nb_parameters = {}
     if os.path.isfile(nb_fname):
@@ -992,8 +993,9 @@ def process_notebook():
 	parser.add_argument("--in_yaml", help="yaml file with parameters (to be found in OBSID, or relative path)", type=str, default='none')
 	parser.add_argument("--select_nb", help="Select the last nb with pattern ep_??_*", action='store_true')
 	parser.add_argument("--min_sn_matrix", help="Minimum S/N to rebin matrixes", type=float, default=-1)
-	parser.add_argument("--use_nb2workflow", help="If running the notebook as ", action='store_true')
+	parser.add_argument("--use_nb2workflow", help="If running the notebook using nb2workflow ", action='store_true')
 	parser.add_argument("--set_cwd", help="Set the folder when the nb should be run", type=str, default=os.getcwd())
+	parser.add_argument('--run_nustar_tasks', help="If running the nustar tasks to define regions, extract spectra and lc", action='store_true')
 
 	if len(sys.argv) == 1:
 		parser.print_help()
@@ -1007,10 +1009,10 @@ def process_notebook():
 		logger.error("The obsid location you specified does not exist "+obsid)
 		return 1
 
-	os.chdir(obsid)
+	#os.chdir(obsid)
 
-	if not os.path.isdir('obs_spec'):
-		print(obsid + ' has not been processed, return quitly')
+	if not os.path.isdir(obsid+'/obs_pipeline'):
+		print(obsid + ' has not been processed, return quietly')
 		return 0
 
 	logger.info('We are in ' + os.getcwd())
@@ -1038,7 +1040,7 @@ def process_notebook():
 
 	if args.in_nb != 'none':
 		if not os.path.isfile(args.in_nb):
-			print(f"{args.in_nb} does not exist, not using parameters")
+			print(f"{args.in_nb} does not exist, not using a notebook")
 		else:
 			local_nb_parameters.update(get_parameter_dict(args.in_nb))
 	
@@ -1047,20 +1049,28 @@ def process_notebook():
 			print(f"{args.in_yaml} does not exist, not using parameters")
 		else:
 			with open(args.in_yaml) as ff:
-				local_nb_parameters.update(get_parameter_dict(yaml.safe_load(ff)))
+				local_nb_parameters.update(yaml.safe_load(ff))
 
 	if args.force_matrix:
 		local_nb_parameters.update({'recompute_matrixes' : True})
+	else:
+		local_nb_parameters.update({'recompute_matrixes' : False})
 	
 	if args.min_sn_matrix != -1:
 		local_nb_parameters.update({'min_sn_matrix' : args.min_sn_matrix})
+
+	if args.run_nustar_tasks:
+		local_nb_parameters.update({'run_nustar_tasks' : True})
+	else:
+		local_nb_parameters.update({'run_nustar_tasks' : False})
 
 	cwd = args.set_cwd
 	logger.info('We will run the notebook in "%s"' % cwd)
 
 	now = datetime.now().strftime("%Y_%m_%d_%H_%M_%S")
 	basename = os.path.basename(base_nb).replace('.ipynb','')
-	output_mosaics_notebook_path = basename+f'_output_{now}.ipynb'
+	obs_id_stripped = obsid.split('/')[-1]
+	output_mosaics_notebook_path = cwd +'/' + basename+f'_output_{obs_id_stripped}_{now}.ipynb'
 	print(f'Processing {obsid}')
 	print(local_nb_parameters)
 
@@ -1072,17 +1082,17 @@ def process_notebook():
 				local_nb_parameters,
 				inplace=True
 			)
+		os.remove('notebook_to_run.ipynb')
 	else:
-		shutil.copy(base_nb, 'notebook_to_run.ipynb')
 		print(base_nb + ' into ' + output_mosaics_notebook_path)
 		nb_mosaics_execution = pm.execute_notebook(
-				'notebook_to_run.ipynb',
+				base_nb	,
 				output_mosaics_notebook_path,
 				parameters=local_nb_parameters,
 				log_output=True,
 				cwd=cwd
 			)	
-		os.remove('notebook_to_run.ipynb')
+		
 
 	return nb_mosaics_execution
 	
