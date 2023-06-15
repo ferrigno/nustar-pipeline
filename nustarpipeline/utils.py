@@ -1879,10 +1879,10 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         
         flatchain_fits= Table.from_pandas(explore.flatchain)
         if stem != '':
-            json_dump_dict = json.loads(explore.params.dumps())
+            json_dump_dict = json.loads(explore.params.dumps(cls=NpEncoder))
             json_dump_dict.update({'extra': {'chisqr': explore.chisqr,
                                              'nfree': explore.nfree}})
-            json_str = json.dumps(json_dump_dict)
+            json_str = json.dumps(json_dump_dict, cls=NpEncoder)
             with open(output_base+'.json', 'w') as jf:
                jf.write(json_str)
             flatchain_fits.write(output_base+ '.fits', overwrite=True)
