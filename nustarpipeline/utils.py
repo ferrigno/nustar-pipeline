@@ -365,8 +365,8 @@ y
 xselect_gti_filter='''dummy
 
 read eve %s
-
-
+./
+yes
 filter time file %s
 extract events
 save events %s
