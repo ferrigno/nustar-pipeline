@@ -406,3 +406,16 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
         else:
             format_str = pysas.get_format_string(x[4], x[5], x[5])
             return format_str % x[4] + ' & $\\pm$ ' + format_str % x[5]
+
+import json
+
+class NpEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return json.JSONEncoder.default(self, obj)
+    

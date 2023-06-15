@@ -1713,7 +1713,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     outputfile.close()
 
     with open(stem+'.json', 'w') as jf:
-        out.params.dump(jf)
+        out.params.dump(jf, cls=NpEncoder)
 
     return out, running_degree_pol-1 #(it is increase in the while after setting the degree)
 
