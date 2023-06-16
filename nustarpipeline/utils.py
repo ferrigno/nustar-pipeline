@@ -259,6 +259,9 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
 
 
     mask = (frequencies >= min_frequency) & (frequencies <= max_frequency)
+    if np.sum(mask) == 0:
+        logger.warning('Cannot find frequencies within the interval in LS perodogram')
+        return min_frequency, max_frequency
     max_freq = frequencies[mask][np.argmax(power[mask])]
     nu_start = max_freq * (1.-freq_search_interval)
     nu_stop = max_freq * (1.+freq_search_interval)
