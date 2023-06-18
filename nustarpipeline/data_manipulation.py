@@ -300,8 +300,12 @@ def infer_type_from_string_representation(ss : str):
     
     number_list = [float(x) for x in re.findall(match_number, str(ss))]
     
+    if ss.startswith('http'):
+        return str
+
     if len(number_list) == 0 or \
-        len(re.findall(r'\b10\.\d{4,9}/[-.;()/:\w]+', str(ss)))>0: 
+        len(re.findall(r'\b10\.\d{4,9}/[-.;()/:\w]+', str(ss)))>0 or \
+            len(re.findall(r'[^\deE+-^\ ]{1}', str(ss))) > 0: 
         #this matches DOIs
         #from https://stackoverflow.com/questions/73196058/regex-match-on-string-doi
         return str
