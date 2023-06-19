@@ -1443,14 +1443,14 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         #no value
         ind_high = ee_pulsed < 0
 
-        if len(forced_gaussian_centroids) > 0:
+        if len(forced_gaussian_centroids) > 0 and str(forced_gaussian_centroids[0]) != '':
             center += [ [ee, (1-e_threshold)*ee, (1+e_threshold)*ee] for ee in forced_gaussian_centroids]
-            if len(forced_gaussian_sigmas) == len(forced_gaussian_centroids):
+            if len(forced_gaussian_sigmas) == len(forced_gaussian_centroids) and str(forced_gaussian_sigmas[0]) != '':
                 sigma += [[ee,0,2*ee] for ee in forced_gaussian_sigmas ]
             else:
                 sigma = [[1+0*ee,0,5] for ee in forced_gaussian_centroids]
             
-            if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids):
+            if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids) and str(forced_gaussian_amplitudes[0]) != '':
                 amplitude += [[ee,-4*np.abs(ee),2*np.abs(ee)] for ee in forced_gaussian_amplitudes ]
             else:
                 amplitude = [[0*ee,-2,2] for ee in forced_gaussian_centroids ]
