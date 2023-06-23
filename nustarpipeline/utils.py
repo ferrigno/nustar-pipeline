@@ -660,9 +660,9 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
         dpp_b = np.sqrt(dptbA[indA, :] ** 2 + dptbB[indB, :] ** 2)
         
     else:
-        t_min, t_max, ptA, dptA, t_minB, t_maxB, ptB, dptB = \
+        t_min, t_max, ptA, dptA, _, _, ptB, dptB = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minB, t_maxB, ptB, dptB)
-        _, _, ptbA, dptbA, t_minB, t_maxB, ptbB, dptbB = \
+        _, _, ptbA, dptbA, _, _, ptbB, dptbB = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptbA, dptbA, t_minB, t_maxB, ptbB, dptbB)
         #print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         pp = ptA + ptB
