@@ -585,6 +585,8 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_
     if background_difference_limit < 0:
         t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
+        #print("Padding in reading one matrix ", ptA.shape, ptbA.shape)
+        #print(t_minA.shape, t_minAb.shape)
         if subtract_background:
             ptA -= ptbA
             dptA = np.sqrt(dptbA ** 2 + dptA ** 2)
@@ -660,11 +662,15 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
         dpp_b = np.sqrt(dptbA[indA, :] ** 2 + dptbB[indB, :] ** 2)
         
     else:
+        #print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         t_min, t_max, ptA, dptA, _, _, ptB, dptB = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minB, t_maxB, ptB, dptB)
+        #print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
+        #print(t_minA.shape, t_minB.shape, t_maxA.shape,  t_maxB.shape)
         _, _, ptbA, dptbA, _, _, ptbB, dptbB = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptbA, dptbA, t_minB, t_maxB, ptbB, dptbB)
         #print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
+        #print(t_minA.shape, t_minB.shape, t_maxA.shape,  t_maxB.shape)
         pp = ptA + ptB
         dpp = np.sqrt(dptA ** 2 + dptB ** 2)
         pp_b = ptbA + ptbB
@@ -1766,6 +1772,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
     '''
 
+
     if hm_walkers == 0:
         return None, None
     from astropy.table import Table
@@ -2399,7 +2406,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
 
     n_pulse=pp.shape[1]
     if n_to_fit > n_pulse/3:
-        logger.warning('The pulse has size %s and you try to use % points' %(n_pulse, 2*n_to_fit+1))
+        logger.warning('The pulse has size %s and you try to use %d points' %(n_pulse, 2*n_to_fit+1))
     
     correlation = []
     lag = []
