@@ -136,14 +136,16 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 		make_plot=True
 
 	if lognormal:
-		rate = np.log10(in_rate)
-		drate = in_drate/in_rate
+		mask = (in_rate > 0) & (np.isfinite(in_rate))
+		rate = np.log10(in_rate[mask])
+		drate = in_drate[mask]/in_rate[mask]
 		rate_label = '$\\log_{10}(\\mathrm{rate})$'
 		level_down = np.log10(max(in_level_down, 1e-5))
 		level_up = np.log10(max(in_level_up, 1e-5))		
 	else:
-		rate = in_rate
-		drate = in_drate
+		mask = np.isfinite(in_rate)
+		rate = in_rate[mask]
+		drate = in_drate[mask]
 		rate_label = 'rate'
 		level_down = in_level_down
 		level_up = in_level_up
@@ -402,6 +404,8 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 		ax_2[1].legend()
 
 	ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
+	for i in range(0,last_ind):
+		print(c_net[i], critical_surface_brightness[i], c_net[i] -critical_surface_brightness[i])
 	if ind_95 >= len(r_psf):
 		ind_95 = len(r_psf) - 1
 
@@ -962,20 +966,21 @@ def get_parameter_dict(nb_fname):
             master_nb_parameters.update({kk:real_value})
     return master_nb_parameters
 
-def get_last_file(pattern="*/*.ipynb"):
-    # get list of files that matches pattern
+def get_last_file(pattern="*/*.ipynb", exclude_output_pattern=True):
+	# get list of files that matches pattern
 
-    files = list(filter(os.path.isfile, glob.glob(pattern)))
-    files = list(filter(lambda x :('output' not in x), files))
-    # sort by modified time
-    files.sort(key=lambda x: os.path.getmtime(x))
-    if len(files)== 0:
-        return ''
-    # get last item in list
-    lastfile = files[-1]
+	files = list(filter(os.path.isfile, glob.glob(pattern)))
+	if exclude_output_pattern:
+		files = list(filter(lambda x :('output' not in x), files))
+	# sort by modified time
+	files.sort(key=lambda x: os.path.getmtime(x))
+	if len(files)== 0:
+		return ''
+	# get last item in list
+	lastfile = files[-1]
 
-    print("Most recent file matching {}: {}".format(pattern,lastfile))
-    return lastfile
+	print("Most recent file matching {}: {}".format(pattern,lastfile))
+	return lastfile
 
 def process_notebook():
 	help = sys.argv[0] + '\n'
@@ -1011,9 +1016,9 @@ def process_notebook():
 
 	#os.chdir(obsid)
 
-	if not os.path.isdir(obsid+'/obs_pipeline'):
-		print(obsid + ' has not been processed, return quietly')
-		return 0
+	# if not os.path.isdir(obsid+'/obs_pipeline'):
+	# 	print(obsid + ' has not been processed, return quietly')
+	# 	return 0
 
 	logger.info('We are in ' + os.getcwd())
 	base_nb = args.basenb[0]
