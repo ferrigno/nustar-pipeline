@@ -250,7 +250,7 @@ def extract_counts(img, nominal_y, nominal_x, pix_region):
 	return phot_table['aperture_sum'].data[0]  # , aperture.area
 
 def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surface_brightness=1, use_max_coord = False, n_bins=10, 
-						min_psf = 0.1, max_psf = 2, forced_r_pix = 0, back_offset = 2, make_plots=True):
+						min_psf = 0.1, max_psf = 1.5, forced_r_pix = 0, back_offset = 2, make_plots=True):
 	from astropy.io import fits as pf
 	from astropy.wcs import WCS
 	import numpy as np
@@ -403,14 +403,19 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 		ax_2[1].grid(True)
 		ax_2[1].legend()
 
-	ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
-	for i in range(0,last_ind):
-		print(c_net[i], critical_surface_brightness[i], c_net[i] -critical_surface_brightness[i])
-	if ind_95 >= len(r_psf):
-		ind_95 = len(r_psf) - 1
-
+	ind_95 = len(norm_cum_sum)-1
 	if criterion == '95':
 		ind_95 = np.argmin(np.abs(norm_cum_sum - 0.95))
+	
+	if criterion != '95' or r_psf[ind_95] > max_psf * pix_region:
+
+		ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
+		#for i in range(0,last_ind):
+		#	print(c_net[i],  c_net[i] -critical_surface_brightness)
+
+		#print(ind_95)
+		if ind_95 >= len(r_psf):
+			ind_95 = len(r_psf) - 1
 
 	if make_plots:
 		ax_2[1].scatter(r_psf[ind_95], norm_cum_sum[ind_95], marker='x', color='red')
@@ -423,11 +428,11 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 
 	if r_max < min_psf*pix_region:
 		logger.info('r_max is lower than %.1f' % min_psf)
-		r_max = min_psf
+		r_max = min_psf * pix_region
 
 	if r_max > max_psf * pix_region:
 		logger.info('r_max is larger than %.1f' % max_psf)
-		r_max = max_psf
+		r_max = max_psf * pix_region
 
 	if forced_r_pix > 0:
 		r_max = forced_r_pix
@@ -967,20 +972,20 @@ def get_parameter_dict(nb_fname):
     return master_nb_parameters
 
 def get_last_file(pattern="*/*.ipynb", exclude_output_pattern=True):
-	# get list of files that matches pattern
+    # get list of files that matches pattern
 
-	files = list(filter(os.path.isfile, glob.glob(pattern)))
-	if exclude_output_pattern:
-		files = list(filter(lambda x :('output' not in x), files))
-	# sort by modified time
-	files.sort(key=lambda x: os.path.getmtime(x))
-	if len(files)== 0:
-		return ''
-	# get last item in list
-	lastfile = files[-1]
+    files = list(filter(os.path.isfile, glob.glob(pattern)))
+    if exclude_output_pattern:
+        files = list(filter(lambda x :('output' not in x), files))
+    # sort by modified time
+    files.sort(key=lambda x: os.path.getmtime(x))
+    if len(files)== 0:
+        return ''
+    # get last item in list
+    lastfile = files[-1]
 
-	print("Most recent file matching {}: {}".format(pattern,lastfile))
-	return lastfile
+    print("Most recent file matching {}: {}".format(pattern,lastfile))
+    return lastfile
 
 def process_notebook():
 	help = sys.argv[0] + '\n'
@@ -1016,9 +1021,9 @@ def process_notebook():
 
 	#os.chdir(obsid)
 
-	# if not os.path.isdir(obsid+'/obs_pipeline'):
-	# 	print(obsid + ' has not been processed, return quietly')
-	# 	return 0
+	#if not os.path.isdir(obsid+'/obs_pipeline'):
+	#	print(obsid + ' has not been processed, return quietly')
+	#	return 0
 
 	logger.info('We are in ' + os.getcwd())
 	base_nb = args.basenb[0]
