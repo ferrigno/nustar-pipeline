@@ -434,7 +434,7 @@ def get_value_from_papermill_dict(oo):
         
     return cast_type(t, val_str)
 
-def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=False, fname2='frequency_output.json'):
+def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=False, fname2='frequency_output.json', html=False):
     """Gets the frequency of period formatted as a latex string or not from the
     run of epoch folding in timingsuite (see utils.get_efold_frequency)
 
@@ -443,6 +443,8 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
         fname (str, optional): file name of the output. Defaults to 'obs_lc/ef_pipe_res.dat'.
         raw (bool, optional): if true return a 2-tuple of numbers, if False a latex-formatted string. Defaults to False.
         frequency (bool, optional): If true returns frequency, if false period. Defaults to False.
+        fname2 (str, optional): the json files where we store also the derivative when present. Defaults to frequency_output.json
+        html (bool, optional): if the output should be in html format. Defaults to false.
 
     Returns:
         2-tuple or string: 
@@ -450,7 +452,8 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
             string: a latex-formatted string to be inserted in a table
     """    
     import pyxmmsas as pysas
-
+    def expo2html(x):
+        return x.replace('$\\times', '&times;').replace('^{', '<sup>').replace('}$', '</sup>')
     if os.path.isfile(fname2):
         with open(fname2) as in_fi:
             freq_result=json.load(in_fi)
@@ -465,8 +468,12 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
                 format_str = pysas.get_format_string(ff[0], -np.abs(ff[1]), ff[2])
                 expo_2, unit_2, dff, par_name_2 = default_get_unit_latex('nudot', '', (dx[1], dx[0], dx[2]), '$\\dot \\nu$', flux_norm=1e10)
                 format_str_2 = pysas.get_format_string(dff[0], -np.abs(dff[1]), dff[2])
-
-                return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ((np.abs(ff[1]) + ff[2])/2) + expo + ' & ' + unit, 
+                if html:
+                    return format_str % ff[0] +'&plusmn;' + format_str % ((np.abs(ff[1]) + ff[2])/2) + expo2html(expo) + '<br>' + \
+                    '<span class="d-inline-flex justify-content-center dot-wrapper">&nu;</span> =' + \
+                    format_str_2 % dff[0] +'&plusmn;' + format_str_2 % ((np.abs(dff[1]) + dff[2])/2)  + expo2html(expo_2)
+                else:
+                    return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ((np.abs(ff[1]) + ff[2])/2) + expo + ' & ' + unit, 
                         par_name_2 + ' & ' + format_str_2 % dff[0] +' & $\\pm$ ' + format_str_2 % ((np.abs(dff[1]) + dff[2])/2)  + expo_2 + ' & ' + unit_2)
         else:
             p = 1./x[1]
@@ -480,7 +487,12 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
                 format_str = pysas.get_format_string(p, dp, dp)
                 expo_2, unit_2, dff, par_name_2 = default_get_unit_latex('pdot', '', (pdot, dpdot, dpdot), '$\\dot p$', flux_norm=1e10)
                 format_str_2 = pysas.get_format_string(dff[0], dff[1], dff[2])
-                return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ff[2] + expo + ' & ' + unit, 
+                if html:
+                    return format_str % ff[0] +'&plusmn;' + format_str % (ff[2]) + expo2html(expo) + '<br>' + \
+                    '<span class="d-inline-flex justify-content-center dot-wrapper">P</span> =' + \
+                    format_str_2 % dff[0] +'&plusmn;' + format_str_2 % (dff[2]) + expo2html(expo_2)
+                else:
+                    return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ff[2] + expo + ' & ' + unit, 
                         par_name_2 + ' & ' + format_str_2 % dff[0] +' & $\\pm$ ' + format_str_2 % dff[2] + expo_2 + ' & ' + unit_2)
 
                 
@@ -495,13 +507,19 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
             return (x[2], x[3])
         else:
             format_str = pysas.get_format_string(x[4], x[5], x[5])
-            return format_str % x[2] + ' & $\\pm$ ' + format_str % x[3]
+            if html:
+                return format_str % x[2] + '&plusmn;' + format_str % x[3]
+            else:
+                return format_str % x[2] + ' & $\\pm$ ' + format_str % x[3]
     else:
         if raw:
             return (x[4], x[5])
         else:
             format_str = pysas.get_format_string(x[4], x[5], x[5])
-            return format_str % x[4] + ' & $\\pm$ ' + format_str % x[5]
+            if html:
+                return format_str % x[4] + '&plusmn;' + format_str % x[5]
+            else:
+                return format_str % x[4] + ' & $\\pm$ ' + format_str % x[5]
 
 import json
 
