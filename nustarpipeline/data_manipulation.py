@@ -128,32 +128,60 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
     Returns:
         dict: a dictionary of parameters as expected by pysas.dump_latex_table
     """
-    quantiles = my_chain.flatchain.quantile([0.32, 0.5, 0.68])
-    
-    out_dict = { dict_name : {} }
-    
-    for kk in quantiles.keys():       
-        if high_part:
-            key_name = kk.replace('g','gg')
-        else:
-            if kk.startswith('g2_'):
-                key_name = kk.replace('g2', 'gg1')
-            elif kk.startswith('g3_'):
-                key_name = kk.replace('g3', 'gg2')
-            elif kk.startswith('g4_'):
-                key_name = kk.replace('g4', 'gg3')
-            elif kk.startswith('g5_'):
-                key_name = kk.replace('g5', 'gg4')
+
+    if my_chain is not None:
+        quantiles = my_chain.flatchain.quantile([0.32, 0.5, 0.68])
+        
+        out_dict = { dict_name : {} }
+        
+        for kk in quantiles.keys():       
+            if high_part:
+                key_name = kk.replace('g','gg')
             else:
-                key_name = kk
-        out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
-    if cstat_obj is None:
-        cstat_obj = my_chain
-    if high_part:
-        out_dict[dict_name].update({'cstat_high' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
+                if kk.startswith('g2_'):
+                    key_name = kk.replace('g2', 'gg1')
+                elif kk.startswith('g3_'):
+                    key_name = kk.replace('g3', 'gg2')
+                elif kk.startswith('g4_'):
+                    key_name = kk.replace('g4', 'gg3')
+                elif kk.startswith('g5_'):
+                    key_name = kk.replace('g5', 'gg4')
+                else:
+                    key_name = kk
+            out_dict[dict_name].update( {key_name: [ quantiles[kk][0.50], quantiles[kk][0.32], quantiles[kk][0.68]]})
+        if cstat_obj is None:
+            cstat_obj = my_chain
+        if high_part:
+            out_dict[dict_name].update({'cstat_high' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
+        else:
+            out_dict[dict_name].update({'cstat' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
+        return out_dict
+    elif cstat_obj is not None:
+        out_dict = { dict_name : {} }
+        for kk, ii in cstat_obj.params.items():       
+            if high_part:
+                key_name = kk.replace('g','gg')
+            else:
+                if kk.startswith('g2_'):
+                    key_name = kk.replace('g2', 'gg1')
+                elif kk.startswith('g3_'):
+                    key_name = kk.replace('g3', 'gg2')
+                elif kk.startswith('g4_'):
+                    key_name = kk.replace('g4', 'gg3')
+                elif kk.startswith('g5_'):
+                    key_name = kk.replace('g5', 'gg4')
+                else:
+                    key_name = kk
+                
+                out_dict[dict_name].update( {key_name: [ii.value, ii.value-ii.stderr, ii.value+ii.stderr]})
+            
+        if high_part:
+            out_dict[dict_name].update({'cstat_high' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
+        else:
+            out_dict[dict_name].update({'cstat' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
+        return out_dict
     else:
-        out_dict[dict_name].update({'cstat' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
-    return out_dict
+        return None
 
 def merge_dicts(out_name, dict_list, patterns=None, patterns_to_exclude=None):
     """Merge dictionaries of parameters
@@ -406,7 +434,7 @@ def get_value_from_papermill_dict(oo):
         
     return cast_type(t, val_str)
 
-def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=False):
+def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=False, fname2='frequency_output.json'):
     """Gets the frequency of period formatted as a latex string or not from the
     run of epoch folding in timingsuite (see utils.get_efold_frequency)
 
@@ -422,6 +450,41 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
             string: a latex-formatted string to be inserted in a table
     """    
     import pyxmmsas as pysas
+
+    if os.path.isfile(fname2):
+        with open(fname2) as in_fi:
+            freq_result=json.load(in_fi)
+        x = freq_result['freq']
+        dx = freq_result['nudot']
+
+        if frequency:
+            if raw:
+                return (x[1], x[2], dx[1], dx[2])
+            else:
+                expo, unit, ff, par_name = default_get_unit_latex('nu', '', (x[1], x[0], x[2]), '$\\nu$', flux_norm=1e10)
+                format_str = pysas.get_format_string(ff[0], -np.abs(ff[1]), ff[2])
+                expo_2, unit_2, dff, par_name_2 = default_get_unit_latex('nudot', '', (dx[1], dx[0], dx[2]), '$\\dot \\nu$', flux_norm=1e10)
+                format_str_2 = pysas.get_format_string(dff[0], -np.abs(dff[1]), dff[2])
+
+                return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ((np.abs(ff[1]) + ff[2])/2) + expo + ' & ' + unit, 
+                        par_name_2 + ' & ' + format_str_2 % dff[0] +' & $\\pm$ ' + format_str_2 % ((np.abs(dff[1]) + dff[2])/2)  + expo_2 + ' & ' + unit_2)
+        else:
+            p = 1./x[1]
+            dp = p**2 * (np.abs(x[0]) + x[2])/2
+            pdot = -p**2 * dx[1]
+            dpdot = np.sqrt( (2*p * dx[1])**2 * dp**2 + p**4 * (np.abs(dx[0]) + dx[2])**2/4. )
+            if raw:
+                return (p, dp, pdot, dpdot)
+            else:
+                expo, unit, ff, par_name = default_get_unit_latex('p', '', (p, dp, dp), '$p$', flux_norm=1e10)
+                format_str = pysas.get_format_string(p, dp, dp)
+                expo_2, unit_2, dff, par_name_2 = default_get_unit_latex('pdot', '', (pdot, dpdot, dpdot), '$\\dot p$', flux_norm=1e10)
+                format_str_2 = pysas.get_format_string(dff[0], dff[1], dff[2])
+                return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ff[2] + expo + ' & ' + unit, 
+                        par_name_2 + ' & ' + format_str_2 % dff[0] +' & $\\pm$ ' + format_str_2 % dff[2] + expo_2 + ' & ' + unit_2)
+
+                
+
 
     if os.path.isfile(fname) is False:
         raise FileExistsError(fname + ' does not exist, run the epoch foldding first')   
@@ -451,4 +514,130 @@ class NpEncoder(json.JSONEncoder):
         if isinstance(obj, np.ndarray):
             return obj.tolist()
         return json.JSONEncoder.default(self, obj)
+
+def default_get_unit_latex(par, kk, ff, par_name, flux_norm=1e10):
+    unit = ''
+    if 'flux' in par:
+        ff *= flux_norm
+        unit = '$10^{%d}\\mathrm{erg\\,s^{-1}\\,cm^{-2}}$' % (-np.log10(flux_norm))
+
+    if 'norm' in par and ('bbody' in kk or 'diskbb' in kk):
+        ff = np.sqrt(ff)
+        unit = 'km/10 kpc'
+        par_name = 'r'
+
+    if 'kT' in par or 'peak' in par or 'E' in par or 'g1_center' in par or 'g1_sigma' in par or 'poly_c1' in par \
+            or 'gg1_siggma' in par or 'e_turn' in par:
+        unit = 'keV'
     
+    if 'poly_c2' in par:
+        unit = 'keV$^{-2}$'
+
+    if 'poly_c3' in par:
+        unit = 'keV$^{-3}$'
+    
+    if 'poly_c3' in par:
+        unit = 'keV$^{-3}$'
+
+    if 'poly_c4' in par:
+        unit = 'keV$^{-4}$'
+
+    if 'poly_c5' in par:
+        unit = 'keV$^{-5}$'
+
+    if 'poly_c6' in par:
+        unit = 'keV$^{-6}$'
+
+    if 'poly_c7' in par:
+        unit = 'keV$^{-7}$'
+
+    if 'nH' in par:
+        unit = 'cm$^{-2}$'
+
+    if 'nu' == par:
+        unit = 'Hz'
+    if 'p' == par:
+        unit ='s'
+    if 'nudot' == par:
+        unit = 'Hz\,s$^{-1}$'
+    if 'pdot' == par:
+        unit = 's\,s$^{-1}$'
+    
+    #print(np.log10(ff[0]))
+    if float(ff[0]) != 0.0:
+        if np.abs(np.log10(np.abs(ff[0])))>= 2:
+            tmp = np.floor(np.log10(np.abs(ff[0])))
+            expo = '$\\times10^{%d}$' % int(tmp)
+            ff = np.array(ff) / 10**tmp
+        else:
+            expo = ''
+    else:
+        expo = ''
+        #print(tmp, ff)
+
+    return expo, unit, ff, par_name
+        
+        
+def default_get_unit_html(par, kk, ff, par_name, flux_norm=1e10):
+    unit = ''
+    if 'flux' in par:
+        ff *= flux_norm
+        unit = '$10<sup>%d</sup> erg s<sup>-1</sup>cm<sup>-2</sup>' % (-np.log10(flux_norm))
+
+    if 'norm' in par and ('bbody' in kk or 'diskbb' in kk):
+        ff = np.sqrt(ff)
+        unit = 'km/10 kpc'
+        par_name = 'r'
+
+    if 'kT' in par or 'peak' in par or 'E' in par or 'g1_center' in par or 'g1_sigma' in par or 'poly_c1' in par \
+            or 'gg1_siggma' in par or 'e_turn' in par:
+        unit = 'keV'
+    
+    if 'poly_c2' in par:
+        unit = 'keV<sup>-2</sup>'
+
+    if 'poly_c3' in par:
+        unit = 'keV<sup>-3</sup>'
+    
+    if 'poly_c3' in par:
+        unit = 'keV<sup>-3</sup>'
+
+    if 'poly_c4' in par:
+        unit = 'keV<sup>-4</sup>'
+
+    if 'poly_c5' in par:
+        unit = 'keV<sup>-5</sup>'
+
+    if 'poly_c6' in par:
+        unit = 'keV<sup>-6</sup>'
+
+    if 'poly_c7' in par:
+        unit = 'keV<sup>-7</sup>'
+
+    if 'nH' in par:
+        unit = 'cm<sup>-2</sup>'
+
+        
+    if 'nu' == par:
+        unit = 'Hz'
+    if 'p' == par:
+        unit ='s'
+    if 'nudot' == par:
+        unit = 'Hz s<sup>-1</sup>$'
+    if 'pdot' == par:
+        unit = 's s<sup>-1</sup>$'
+    
+    
+    #print(np.log10(ff[0]))
+    if float(ff[0]) != 0.0:
+        if np.abs(np.log10(np.abs(ff[0])))>= 2:
+            tmp = np.floor(np.log10(np.abs(ff[0])))
+            expo = '&times;10<sup>%d</sup>' % int(tmp)
+            ff = np.array(ff) / 10**tmp
+        else:
+            expo = ''
+        #print(tmp, ff)
+    else:
+        expo = ''
+    return expo, unit, ff, par_name
+
