@@ -801,6 +801,8 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
                         raise FileExistsError('File %s does not exist' % orbitfile)
                     ff.write(tphase_cmd_orbit % ('%s%s_TPHASE.fits' % (tt, unit), orbitfile,
                                            n_bins, t_ref, freq, nudot, t_step, min_en, max_en))
+                    # print(tphase_cmd_orbit % ('%s%s_TPHASE.fits' % (tt, unit), orbitfile,
+                    #                        n_bins, t_ref, freq, nudot, t_step, min_en, max_en))
 
             run()
             shutil.copy('%s%s_TPHASE.fits' % (tt, unit), '%s%s_TPHASE_%03d.fits' % (tt, unit, n_bins))
@@ -1772,8 +1774,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
     '''
 
-
-    if hm_walkers == 0:
+    if int(hm_steps) == 0:
         return None, None
     from astropy.table import Table
     import json
