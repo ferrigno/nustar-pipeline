@@ -158,7 +158,8 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
         return out_dict
     elif cstat_obj is not None:
         out_dict = { dict_name : {} }
-        for kk, ii in cstat_obj.params.items():       
+        for kk, ii in cstat_obj.params.items(): 
+            #print(kk)      
             if high_part:
                 key_name = kk.replace('g','gg')
             else:
@@ -173,7 +174,7 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
                 else:
                     key_name = kk
                 
-                out_dict[dict_name].update( {key_name: [ii.value, ii.value-ii.stderr, ii.value+ii.stderr]})
+            out_dict[dict_name].update( {key_name: [ii.value, ii.value-ii.stderr, ii.value+ii.stderr]})
             
         if high_part:
             out_dict[dict_name].update({'cstat_high' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
