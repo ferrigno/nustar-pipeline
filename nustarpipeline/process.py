@@ -405,7 +405,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 
 	ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
 	for i in range(0,last_ind):
-		print(c_net[i], critical_surface_brightness[i], c_net[i] -critical_surface_brightness[i])
+		print(c_net[i], critical_surface_brightness, c_net[i] -critical_surface_brightness)
 	if ind_95 >= len(r_psf):
 		ind_95 = len(r_psf) - 1
 
@@ -1001,6 +1001,9 @@ def process_notebook():
 	parser.add_argument("--use_nb2workflow", help="If running the notebook using nb2workflow ", action='store_true')
 	parser.add_argument("--set_cwd", help="Set the folder when the nb should be run", type=str, default=os.getcwd())
 	parser.add_argument('--run_nustar_tasks', help="If running the nustar tasks to define regions, extract spectra and lc", action='store_true')
+	parser.add_argument('--rerun_nustar_pipeline', help="If running the nustar pipeline to extract events", action='store_true')
+	parser.add_argument('--do_not_read_values', help="if NOT reading existing values in modelling", action='store_true')
+
 
 	if len(sys.argv) == 1:
 		parser.print_help()
@@ -1061,6 +1064,11 @@ def process_notebook():
 	else:
 		local_nb_parameters.update({'recompute_matrixes' : False})
 	
+	if args.do_not_read_values:
+		local_nb_parameters.update({'read_values' : False})
+	else:
+		local_nb_parameters.update({'read_values' : True})
+
 	if args.min_sn_matrix != -1:
 		local_nb_parameters.update({'min_sn_matrix' : args.min_sn_matrix})
 
@@ -1068,6 +1076,11 @@ def process_notebook():
 		local_nb_parameters.update({'run_nustar_tasks' : True})
 	else:
 		local_nb_parameters.update({'run_nustar_tasks' : False})
+
+	if args.rerun_nustar_pipeline:
+		local_nb_parameters.update({'rerun_nustar_pipeline' : True})
+	else:
+		local_nb_parameters.update({'rerun_nustar_pipeline' : False})
 
 	cwd = args.set_cwd
 	logger.info('We will run the notebook in "%s"' % cwd)
