@@ -249,8 +249,8 @@ def extract_counts(img, nominal_y, nominal_x, pix_region):
 	#print(phot_table)
 	return phot_table['aperture_sum'].data[0]  # , aperture.area
 
-def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surface_brightness=1, use_max_coord = False, n_bins=10, 
-						min_psf = 0.1, max_psf = 2, forced_r_pix = 0, back_offset = 2, make_plots=True):
+def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10., use_max_coord = False, n_bins=10, 
+						min_psf = 0.1, max_psf = 1.8, forced_r_pix = 0, back_offset = 2, make_plots=True):
 	from astropy.io import fits as pf
 	from astropy.wcs import WCS
 	import numpy as np
@@ -403,6 +403,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 		ax_2[1].grid(True)
 		ax_2[1].legend()
 
+	critical_surface_brightness = np.min(c_net) * times_min
 	ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
 	for i in range(0,last_ind):
 		print(c_net[i], critical_surface_brightness, c_net[i] -critical_surface_brightness)
@@ -410,7 +411,10 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 		ind_95 = len(r_psf) - 1
 
 	if criterion == '95':
-		ind_95 = np.argmin(np.abs(norm_cum_sum - 0.95))
+		ind_95_tmp = np.argmin(np.abs(norm_cum_sum - 0.95))
+		print(ind_95_tmp, len(r_psf), ind_95)
+		if r_psf[ind_95_tmp] < max_psf * pix_region:
+			ind_95 = ind_95_tmp
 
 	if make_plots:
 		ax_2[1].scatter(r_psf[ind_95], norm_cum_sum[ind_95], marker='x', color='red')
@@ -423,11 +427,11 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', critical_surfa
 
 	if r_max < min_psf*pix_region:
 		logger.info('r_max is lower than %.1f' % min_psf)
-		r_max = min_psf
+		r_max = min_psf * pix_region
 
 	if r_max > max_psf * pix_region:
 		logger.info('r_max is larger than %.1f' % max_psf)
-		r_max = max_psf
+		r_max = max_psf * pix_region
 
 	if forced_r_pix > 0:
 		r_max = forced_r_pix
