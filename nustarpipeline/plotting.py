@@ -263,8 +263,8 @@ def plot_pf(ee_pulsed, dee_pulsed,
     Args:
         ee_pulsed (numpy array): energy grid
         dee_pulsed (numpy array):  energy grid uncertainties
-        pulsed_frac (numpy array): pulse fraction 
-        dpulsed_frac (numpy array): pulse fraction uncertainties
+        pulsed_frac (numpy array): pulsed fraction 
+        dpulsed_frac (numpy array): pulsed fraction uncertainties
         e_turn (float): energy that divides the two regimes
         pulsed_fit_low (OBJ): spectral fit results (low part)
         pulsed_fit_high (OBJ): spectral fit results (high part, can be None)
@@ -439,11 +439,11 @@ latex_figure='''\\begin{figure*}
     \centering
     \includegraphics[width=1.0\linewidth]{%s}
     \caption{Pulse profile main properties for %s. 
-        \emph{Panel (a)}: the pulse fraction (green points) and its best-fit model (solid lines),
+        \emph{Panel (a)}: the pulsed fraction (green points) and its best-fit model (solid lines),
         polynomial functions are also shown.
         \emph{Panel (b)}: fit residuals.
         \emph{Panels (c--f)}: phases and amplitudes of the first ($A_1$, $\phi_1$) and second ( $A_2$, $\phi_2$) harmonics. 
-        Vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulse fraction.
+        Vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulsed fraction.
         \emph{Panel (g)}: a selection of normalized pulse profiles at equally logarithmic spaced energies, horizontally shifted for clarity.
         In each bin, we have normalized the pulse by subtracting the average and dividing by the standard deviation. 
         \emph{Panel (h)}: color-map representation of the normalized pulse profiles as function of energy. Thin lines represent 100 equally spaced contours.
