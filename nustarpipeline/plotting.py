@@ -438,18 +438,18 @@ def plot_energies(axes,feline,ecycl):
 latex_figure='''\\begin{figure*}
     \centering
     \includegraphics[width=1.0\linewidth]{%s}
-    \caption{Pulse profile main properties for %s. 
-        \emph{Panel (a)}: the pulsed fraction (green points) and its best-fit model (solid lines),
+        \caption{Pulse profile main properties for %s in ObsID %s.
+        \emph{Panel (a)}: pulsed fraction (green points) and its best-fit model (solid lines); the 
         polynomial functions are also shown.
-        \emph{Panel (b)}: fit residuals.
-        \emph{Panels (c--f)}: phases and amplitudes of the first ($A_1$, $\phi_1$) and second ( $A_2$, $\phi_2$) harmonics. 
-        Vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulsed fraction.
-        \emph{Panel (g)}: a selection of normalized pulse profiles at equally logarithmic spaced energies, horizontally shifted for clarity.
-        In each bin, we have normalized the pulse by subtracting the average and dividing by the standard deviation. 
-        \emph{Panel (h)}: color-map representation of the normalized pulse profiles as function of energy. Thin lines represent 100 equally spaced contours.
-        \emph{Panel (i)}: the cross correlation between the pulse profile in each energy band and the average profile. 
-        \emph{Panel (j)}: the corresponding phase lag. Colored vertical bands are as for panels (d--f).
-    }
+        \emph{Panel (b)}: Fit residuals.
+        \emph{Panels (c--f)}: Phases and amplitudes of the first ($A_1$, $\phi_1$) and second ( $A_2$, $\phi_2$) harmonics.
+        The vertical colored bands indicate the energy and width of the Gaussian functions fitted to the pulsed fraction.
+        \emph{Panel (g)}: Selection of normalized pulse profiles at equally logarithmic spaced energies, horizontally shifted for clarity.
+        In each bin  the pulse was normalized by subtracting the average and dividing by the standard deviation.
+        \emph{Panel (h)}: color-map representation of the normalized pulse profiles as a function of energy. The thin lines represent 20 equally-spaced contours.
+        \emph{Panel (i)}: Cross-correlation between the pulse profile in each energy band and the average profile.
+        \emph{Panel (j)}: Corresponding phase lag. The colored vertical bands are the same as in  panels (d--f).
+            }
     \label{fig:%s}
 \end{figure*}'''
 
