@@ -412,7 +412,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 
 	if criterion == '95':
 		ind_95_tmp = np.argmin(np.abs(norm_cum_sum - 0.95))
-		print(ind_95_tmp, len(r_psf), ind_95)
+		logger.info('Using the 95 criterion. found %d %d %d' % (ind_95_tmp, len(r_psf), ind_95))
 		if r_psf[ind_95_tmp] < max_psf * pix_region:
 			ind_95 = ind_95_tmp
 
@@ -622,7 +622,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 				 spec_flag=False, lc_flag=False,
 				 no_ds9_flag=False, ra_back=-1, dec_back=-1, radius=120, write_baryevtfile_flag=False,
 				 filter_evt_flag=False, user_gti_file='none',
-				 repository_location=os.environ['HOME'] + '/NUSTAR/Repository', t_bin=100., e_min=3., e_max=30.,
+				 repository_location=os.environ['HOME'] + '/NUSTAR/Repository', t_bin=100., e_min=3., e_max=30., criterion='95',
 				 J_A=None, J_B=None):
 	'''
 
@@ -717,8 +717,8 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 				cmd = 'xselect < ' + 'xsel_%s.txt' % (unit)
 				run(cmd)
 		
-		raA, decA, r_max_arcsecA, ra_backA, dec_backA = prepare_region('A')
-		raB, decB, r_max_arcsecB, ra_backB, dec_backB = prepare_region('B')
+		raA, decA, r_max_arcsecA, ra_backA, dec_backA = prepare_region('A', criterion=criterion)
+		raB, decB, r_max_arcsecB, ra_backB, dec_backB = prepare_region('B', criterion=criterion)
 		os.chdir('..')
 
 		logger.info("We store regions in the spectral extraction folder '%s'" % outdir)
