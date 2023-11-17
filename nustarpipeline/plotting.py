@@ -621,7 +621,7 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     tmp = stem+'_summary_plot.pdf'
     out_str = tmp.split('/')[-1]
     with open(stem+'summary_plot.tex', 'w') as of:
-        of.write(latex_figure % (out_str, source, out_str.replace('.pdf','')))
-        print(latex_figure % (out_str, source, out_str.replace('.pdf','')))
+        of.write(latex_figure % (out_str, source, out_str.replace('.pdf',''), out_str))
+        print(latex_figure % (out_str, source, out_str.replace('.pdf',''), out_str))
     
     return fig

@@ -2584,3 +2584,157 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         fig.savefig(stem+'_lag_correlation.png' )
 
     return lags, lag_errors, correlations, correlation_errors
+
+
+def retrieve_nh(srcname):
+    '''
+
+    get Nh/1.0e22 to be used in spectral fitting or whatever
+    inputs:
+    par: srcname
+    output:
+    Nh/1.0e22
+    '''
+    import requests
+    from bs4 import BeautifulSoup
+    import string
+    ra_src, dec_src = utils.get_target_coords_extern(srcname)
+    url = 'https://heasarc.gsfc.nasa.gov/cgi-bin/Tools/w3nh/w3nh.pl?Entry=' + str(ra_src) + '%2C+' + str(
+        dec_src) + '&NR=GRB%2FSIMBAD%2BSesame%2FNED&CoordSys=Equatorial&equinox=2000&radius=0.1&usemap=0'
+    html = requests.get(url).content
+    soup = BeautifulSoup(html)
+    a = soup.get_text()
+    b = np.array(a.splitlines())
+    infoline = np.where(['Average' in line for line in b])
+    b[infoline][0].split()
+    nh = b[infoline][0].split()[-1]
+    nh = float(nh) / 1.0e22
+    nh = round(nh, 3)
+    return nh
+
+
+def partial_profiles(Emin, Emax, ee, pp, dpp,
+                     kind='E', plot=True,
+                     normalize=False, boundaries=True, axis=None, double_plot=True, stem=''):
+    '''
+    :param Emin: minimum energy range (if None, only e <(= if bounndaries = True) Emax)
+    :param Emax: maximum energy range (if None, only e >(= if bounndaries = True) Emin)
+    :param pp: time-phase or energy-phase matrix
+    :param dpp: uncertainty on time-phase or energy-phase matrix
+    :param kind: 'E' or 'T'
+    :param normalize: normalize the pulses to mean and standard deviation
+
+    :return summed_p, summed_dp
+
+        '''
+
+    if Emin is not None and Emax is not None:
+        if boundaries:
+            indexes = np.where((Emin <= ee) & (ee <= Emax))
+        else:
+            indexes = np.where((Emin < ee) & (ee < Emax))
+    elif Emin is None:
+        if boundaries:
+            indexes = np.where(ee <= Emax)
+        else:
+            indexes = np.where(ee < Emax)
+    elif Emax is None:
+        if boundaries:
+            indexes = np.where(ee >= Emin)
+        else:
+            indexes = np.where(ee > Emin)
+
+    ept = ee[indexes]
+    pt = pp[indexes]
+
+    dpt = dpp[indexes]
+
+    summed_p = np.sum(pt, 0)
+
+    summed_dp = np.sqrt(np.sum(dpt ** 2, 0))
+
+    s = np.std(summed_p)
+    m = np.mean(summed_p)
+
+    if normalize:
+        summed_p = (summed_p - m) / s
+        summed_dp = summed_dp / s
+
+    if plot:
+        import matplotlib.pyplot as plt
+        if axis is None:
+            fig = plt.figure()
+            axis = plt.gca()
+        else:
+            fig = plt.gcf()
+        '''
+        if normalize: 
+            summed_p = (summed_p - m) / s
+            summed_dp = summed_dp / s
+        '''
+
+        if double_plot:
+            phi = np.linspace(0, 2, 2 * pt.shape[1])
+            plot_pt = np.tile(summed_p, 2)
+            plot_dpt = np.tile(summed_dp, 2)
+        else:
+            phi = np.linspace(0, 1, pt.shape[1])
+            plot_pt = summed_p
+            plot_dpt = summed_dp
+
+        if normalize:
+            ylabel = 'Normalized rate'
+        else:
+            ylabel = 'Rate per bin'
+
+        ax1 = plt.subplot(111)
+        ax1.errorbar(phi, plot_pt, fmt='.', color='k', linestyle='-')
+
+    if stem != '':
+        fig.savefig(f'{stem}_{Emin}_{Emax}_sum_profile.pdf')
+
+    return summed_p, summed_dp
+
+
+def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem=''):
+    '''
+    plot summed profiles of different energy ranges.
+    '''
+    # plot dei vari porfili medi
+    import matplotlib.pyplot as plt
+    import matplotlib.cm
+    fig = plt.figure()
+    axis = plt.gca()
+    ax1 = plt.subplot(111)
+    how_many = len(ranges)
+    colors = matplotlib.cm.magma(np.linspace(0, 1, how_many + 1))
+    emin = []
+    emax = []
+    for i in range(how_many):
+        emin_value = ranges[i][0]
+        emax_value = ranges[i][1]
+        emin.append(emin_value)
+        emax.append(emax_value)
+        pulse_mean, dpulse_mean = partial_profiles(emin_value, emax_value, ee, pp, dpp, plot=False, normalize=norm)
+
+        phi = np.linspace(0, 2, 2 * pulse_mean.shape[0])
+        plott = np.tile(pulse_mean, 2)
+        dplott = np.tile(dpulse_mean, 2)
+        if stem != '':
+            print_file = open(output_dir_figures + '/' + f'{stem}_{emin_value}_{emax_value}.dat', 'w')
+            for s in range(len(plott)):
+                print_file.write(str(phi[s]).ljust(20) + str(plott[s]).ljust(20) + str(dplott[s]).ljust(20) + '\n')
+            print_file.close()
+        ax1.errorbar(phi, plott, yerr=dplott, fmt='.', linestyle='-', linewidth=0.9, color=colors[i],
+                     label=str(emin_value) + '-' + str(emax_value))
+    ax1.set_xlabel('Phase')
+    if norm:
+        ylabel = 'Normalized rate'
+    else:
+        ylabel = 'Rate per bin'
+    ax1.set_ylabel(ylabel)
+
+    plt.legend(loc='best')
+    if stem != '':
+        fig.savefig(output_dir_figures + '/' + f'{stem}_{energies[0][0]}_{energies[-1][1]}.pdf')
+    # return fig
