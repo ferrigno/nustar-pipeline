@@ -16,7 +16,7 @@ from .plotting import *
 #
 # logging.basicConfig(level=logging.DEBUG, format=' %(levelname)s - %(message)s', handlers=handlers)
 #[%(asctime)s] {%(filename)s:%(lineno)d}
-
+# my first comment
 logger = logging.getLogger('')
 
 from subprocess import Popen, PIPE, STDOUT
