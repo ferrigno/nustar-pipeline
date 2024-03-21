@@ -2509,8 +2509,14 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
 
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
-            lags, lag_errors, correlations, correlation_errors =  \
-                np.loadtxt(output_file, unpack=True, skiprows=1)
+            with open(output_file) as ff:
+                first_line = ff.readline()
+            if first_line.startswith('lag'):
+                lags, lag_errors, correlations, correlation_errors =  \
+                    np.loadtxt(output_file, unpack=True, skiprows=1)
+            else:
+                _,_, lags, lag_errors, correlations, correlation_errors =  \
+                    np.loadtxt(output_file, unpack=True, skiprows=1)
             return lags, lag_errors, correlations, correlation_errors
         else:
             logger.warning(f'{output_file} is not a file, recomputing lags')
