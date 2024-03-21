@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import os
 import shutil
 import re
+from scipy.stats.mstats import trimmed_mean, trimmed_std
 
 from .data_manipulation import *
 from .plotting import *
@@ -16,7 +17,7 @@ from .plotting import *
 #
 # logging.basicConfig(level=logging.DEBUG, format=' %(levelname)s - %(message)s', handlers=handlers)
 #[%(asctime)s] {%(filename)s:%(lineno)d}
-# my first comment
+
 logger = logging.getLogger('')
 
 from subprocess import Popen, PIPE, STDOUT
@@ -386,12 +387,12 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
     '''
     Wrapper on timingsuite to produce Energy - Phase matrixes for source and background for both FPM units.
     :param freq: spin frequency
-    :param min_en: minimum energy (=3 keV
-    :param max_en: mximum energy (=70 keV)
-    :param en_step: energy step (=0.5 keV)
-    :param n_bins: number of phase bins (=32)
+    :param min_en: minimum energy (default is 3 keV)
+    :param max_en: mximum energy (default is 70 keV)
+    :param en_step: energy step (default is 0.5 keV)
+    :param n_bins: number of phase bins (default is 32)
     :param orbitfile: orbitfile for orbital correction (timingsuite) if None
-    :param nudot: spinn requency derivative (=0)
+    :param nudot: spinn requency derivative (default is 0)
     :param t_ref: reference time for folding (if <= 0, it takes the first time)
     ;param user_gti : user GTI file (defaults to None to avoid extraction)
     :return: it writes the fits files sourceA_ENPHASE.fits sourceB_ENPHASE.fits
@@ -1188,9 +1189,9 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', output_file=None, read_pf=False,
                         pp_back=None, dpp_back=None, n_harms=1, verbose=False, level=5e-2, 
-                        use_poisson=True, statistics='cstat', plot=False):
+                        use_poisson=True, statistics='cstat', plot=False, **kwargs):
     """ this functions is made to be a wrapper of different 
-    methods to compute the pulsed fraction (it is incomplete)
+    methods to compute the pulsed fraction at each selected energy bin
 
     Args:
         e_min (_type_): _description_
@@ -1303,7 +1304,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
 
     if output_file is not None:
         with open(output_file, 'w') as ff:
-            ff.write("Energy Energy_error Pulsed_fraction Pulsed_fraction_Error\n")
+            ff.write("Energy Energy_error PF PF_error\n")
             for i in range(0, len(e_min)):
                 ff.write("%.2f %.2f %.4f %.4f\n" % (ee_pulsed[i], dee_pulsed[i], 
                             pulsed_frac[i], dpulsed_frac[i]))
@@ -1315,13 +1316,14 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
                               y_lim=[0,1], 
-                              noFe=False, threshold_p_value=5e-2,ax1=None, ax2=None):
-    """This function implements the logics to perform a fit of the pulsed fraction.
+                              noFe=False, threshold_p_value=5e-2,ax1=None, ax2=None, **kwargs):
+    """This function implements performs a fit of the pulsed fraction spectrum.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
     The general idea is to split the pulsed fraction into two regions, based on the flex of the function.
     Then to fit the lower energy checking for a gaussian feature in correspondence of the iron line complex.
-    Then we look for minima of the PF in the highe part and inet gussians. 
+    Then we look for minima of the PF in the highest part and insert gussians to model features associated with 
+    cyclotron resonant scattering features. 
     If there are too may minima, we reduce them.
     Logic is included to comply with few points.
 
@@ -1935,14 +1937,14 @@ def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
                                 n_simul=n_simul, n_harms=n_harm)
 
 def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=True, background=None,
-                         background_error=None, **kwargs):
+                         background_error=None, trimmed_limits=0.0, **kwargs):
     '''
     :param counts: vector of input data
     :param counts_err: vector of input data errors
-    :param method: a fnction with the method to compute the quantity
+    :param method: a function with the method to compute the quantity
     :param n_simul: number of simulations
-    ;param background vector of background values
-    ;param background_error vector of background errors
+    ;param background: vector of background values
+    ;param background_error: vector of background errors
     :param kwargs: additional arguments to the function to be computed
     :return:
     '''
@@ -1986,9 +1988,9 @@ def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=Tr
         axes[1].hist(simul_harm, bins=10)
 
     if 'verbose' in kwargs and kwargs['verbose']:
-        return np.std(simul_rms), np.max(simul_harm), np.min(simul_harm)
+        return trimmed_std( (simul_rms), axis=0, limits=(trimmed_limits,trimmed_limits), relative=True), np.max(simul_harm), np.min(simul_harm)
     else:
-        return np.std(simul_rms)
+        return trimmed_std( (simul_rms), axis=0, limits=(trimmed_limits,trimmed_limits), relative=True)
 
 def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='cstat'):
     """This returns the number of harmonics necessary to describe the signal in x with uncertainty dx
@@ -2208,7 +2210,7 @@ def get_fourier_coeff(pulse, n=2):
     phi = np.angle(ff[1:n+1])/2/np.pi
     return a, phi
 
-def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1):
+def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, trimmed_limits=0.0):
     """ge uncertainty on Fourir coefficients
 
     Args:
@@ -2219,6 +2221,7 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         n (int, optional): how many harmnonics. Defaults to 2.
         debug (bool, optional): If making debug plots. Defaults to False.
         margin (float, optional): option for the phase alignement, see phase_align. Defaults to 0.1.
+	trimmed_limits: when computing a trimmed standard deviation, this value (in percentage) removes both the highest and the lowest values from the simulated sample. Default is 0.0 
 
     Returns:
         two numpy arrays: uncertainties on amplitudes and phases
@@ -2238,10 +2241,10 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
     err_phi = np.zeros(n)
     for i in range(n):
         y = np.array([x[i] for x in sim_a ])
-        err_a[i] = np.std(y)
+        err_a[i] = trimmed_std( (y), axis=0, limits=(trimmed_limits,trimmed_limits), relative=True)
         y = np.array([x[i] for x in sim_phi ])
         y = align_phases(y, debug=debug, margin=margin)
-        err_phi[i] = np.std(y)
+        err_phi[i] = trimmed_std( (y), axis=0, limits=(trimmed_limits,trimmed_limits), relative=True)
         
     return err_a, err_phi
 
@@ -2393,7 +2396,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     correlation vector
 
     Args:
-        pp (numpy array): the nergy or time-phase matrix
+        pp (numpy array): the pulse profile from the energy or the time-phase matrix
         plot (bool, optional): if making debug plots. Defaults to False.
         n_to_fit (int, optional): number of bins to use for the fit on each side of the peak. Defaults to 3.
 
@@ -2474,24 +2477,27 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     return lag, np.array(correlation)
 
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100,
+			    trimlowlimit=0.1, trimhighlimit=0.1,
                             use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
                             margin=0.1, debug_indexes=[], distance_factor=1.5,
                             read=False, output_file=None):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
-        pp (numpy array): energ-phase matrix
-        dpp (numpy array): energy-phase matrix error
+        pp (numpy array): pulse profile from the energy-phase matrix
+        dpp (numpy array): pulse profile errors from the energy-phase matrix erro
         ee_pulsed (list, optional): energy scale (only for plotting). Defaults to [].
         dee_pulsed (list, optional): energy scale uncertainty (only for plotting). Defaults to [].
-        n_simul (int, optional): number of simulations to compute the error. Defaults to 100.
-        use_poisson (bool, optional): If using Poisson error. Defaults to False.
+        n_simul (int, optional): number of simulations to compute the error. Default is 100.
+        trimlowlimit (float,optional): low limit for computing trimmed standard deviation. Default is 0.1.
+	trimhighlimit (float,optional): high limit for computing trimmed standard deviation. Default is 0.1.
+	use_poisson (bool, optional): If using Poisson error. Default is False.
         n_to_fit (int, optional): number of bins to fit the peak on each side of the maximum cross correlation. Defaults to 3.
         debug_plot (bool, optional): if making debug plots for correlation. Defaults to False.
         stem (_type_, optional): If not nome, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
         title (str, optional): Title of the plot. Defaults to ''.
-        margin (float, optional): parameter to realign phases, see align_phases
-        ditance_factor (float, optional): parameter to realign phases, see align_phases
+        margin (float, optional): parameter to realign the phases, see the align_phases function.
+        distance_factor (float, optional): parameter to realign phases, see align_phases
         debug_indexes (list, ptional): indexes to perform debug output for phase_align. Defaults to [].
 
     Raises:
@@ -2534,9 +2540,9 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
                                       distance_factor=distance_factor )
         
     
-    lag_errors = np.std(fake_lags, 0)
-    lag_checks = np.mean(fake_lags, 0)
-    correlation_errors = np.std(fake_corrs, 0)
+    lag_errors = trimmed_std( (fake_lags), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
+    lag_checks = trimmed_mean(( fake_lags), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
+    correlation_errors = trimmed_std(  (fake_corrs), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
     
     lags[lags>0.5] -= 1.0
     lag_checks[lag_checks>0.5] -= 1.0
@@ -2546,9 +2552,9 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
 
     if output_file is not None:
         with open(output_file, 'w') as ff:
-            ff.write('lag lag_error correlation correlation_error\n')
-            for x, y, z, t in zip(lags, lag_errors, correlations, correlation_errors):
-                ff.write('%e %e %e %e\n' % (x,y,z,t) )
+            ff.write('ee dee lag lag_error correlation correlation_error\n')
+            for ee, dee, x, y, z, t in zip(ee_pulsed, dee_pulsed, lags, lag_errors, correlations, correlation_errors):
+                ff.write('%e %e %e %e %e %e\n' % (ee, dee, x,y,z,t) )
     
     if debug_plot:
         for i in range(fake_lags.shape[1]):
@@ -2563,7 +2569,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
     if stem is not None:
         if len(ee_pulsed) != len(lags):
             
-            raise ValueError('You should provide energy vetcors with size %d to plot, but was %d' % \
+            raise ValueError('You should provide energy vectors with size %d to plot, but was %d' % \
                              (len(lags), len(ee_pulsed)))
         
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(4.5, 7), sharex=True, gridspec_kw={'height_ratios': [1, 1],
@@ -2580,7 +2586,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
     
         ax2.set_ylabel('Lag (phase units)')
-        ax2.set_xlabel('Energy [keV]')
+        ax2.set_xlabel('Energy (keV)')
         fig.savefig(stem+'_lag_correlation.png' )
 
     return lags, lag_errors, correlations, correlation_errors
