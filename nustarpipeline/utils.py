@@ -1248,27 +1248,27 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
                 dpulsed_frac[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms,  n_simul=1000,
                                                                 n_harm=n_harms, background=x_b,
                                                                     background_error=dx_b,
-                                                                    use_poisson=use_poisson, statistics=statistics)
+                                                                    use_poisson=use_poisson, statistics=statistics, **kwargs)
             else:
                 pulsed_frac[i], n_harm[i] = pulse_fraction_from_data_rms(x,dx, n_harm=n_harms, background=x_b,
                                                                     background_error=dx_b, statistics=statistics)
                 dpulsed_frac[i], dn_harm_min[i], dn_harm_max[i] = get_error_from_simul(x,dx, pulse_fraction_from_data_rms,  n_simul=1000,
                                                                 n_harm=n_harms, background=x_b,
                                                                     background_error=dx_b,
-                                                                    use_poisson=use_poisson, statistics=statistics)
+                                                                    use_poisson=use_poisson, statistics=statistics, **kwargs)
         elif method_calc_rms == 'adaptive':
 
             if not verbose:
                 pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=n_harms, 
                                                             plot=plot, 
                                                             verbose=verbose, background=x_b,
-                                                                    background_error=dx_b, statistics=statistics)
+                                                                    background_error=dx_b, statistics=statistics, **kwargs)
                 
                 dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level, 
                                                             n_harm_min=2, n_harm_max=-1, 
                                                                 verbose=verbose,  n_simul=1000, plot=plot, 
                                                                 use_poisson=use_poisson, background=x_b,
-                                                                    background_error=dx_b, statistics=statistics)
+                                                                    background_error=dx_b, statistics=statistics, **kwargs)
             else:
                 pulsed_frac[i], n_harm[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=-1, 
                                                             plot=plot, 
@@ -1279,19 +1279,19 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
                                                             n_harm_min=2, n_harm_max=-1, 
                                                                 verbose=verbose,  n_simul=1000, plot=plot, 
                                                                 use_poisson=use_poisson, background=x_b,
-                                                                    background_error=dx_b, statistics=statistics)            
+                                                                    background_error=dx_b, statistics=statistics, **kwargs)            
                 
         elif method_calc_rms == 'area':
             pulsed_frac[i] = pulsed_fraction_area(x,dx, background=x_b,
                                                                 background_error=dx_b)
             dpulsed_frac[i] = get_error_from_simul(x,dx,pulsed_fraction_area, background=x_b,
-                                                                background_error=dx_b)
+                                                                background_error=dx_b, **kwargs)
         elif method_calc_rms == 'counts':
             pulsed_frac[i] = pf_rms_counts(x,dx, background=x_b,
                                                                 background_error=dx_b )
             dpulsed_frac[i] = get_error_from_simul(x,dx, pf_rms_counts, n_simul=1000, 
                                                             use_poisson=use_poisson, background=x_b,
-                                                                background_error=dx_b)
+                                                                background_error=dx_b, **kwargs)
         else:
             raise RuntimeError('No method is defined')
 
@@ -1931,10 +1931,10 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     return explore, emcee_plot
 
 
-def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3):
+def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3, **kwargs):
 
     return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
-                                n_simul=n_simul, n_harms=n_harm)
+                                n_simul=n_simul, n_harms=n_harm, **kwargs)
 
 def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=True, background=None,
                          background_error=None, trimmed_limits=0.0, **kwargs):
