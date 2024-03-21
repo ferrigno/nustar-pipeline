@@ -278,12 +278,6 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
     return nu_start, nu_stop
     
 
-    
-    
-
-
-
-
 enphase_cmd='''17
 list_evt.txt
 none
@@ -392,7 +386,7 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
     :param n_bins: number of phase bins (=32)
     :param orbitfile: orbitfile for orbital correction (timingsuite) if None
     :param nudot: spinn requency derivative (=0)
-    :param t_ref: reference time for folding (if <= 0, it takes the first time)
+    :param t_ref: reference time for folding (if <= 0, it adds to the first time)
     ;param user_gti : user GTI file (defaults to None to avoid extraction)
     :return: it writes the fits files sourceA_ENPHASE.fits sourceB_ENPHASE.fits
                         backgroundA_ENPHASE.fits backgroundB_ENPHASE.fits
