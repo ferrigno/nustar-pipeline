@@ -2735,6 +2735,7 @@ def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem='tot_profiles'):
     ax1.set_ylabel(ylabel)
 
     plt.legend(loc='best')
+    max_stem_length = 10
     if stem != '':
-        fig.savefig(f'{stem}_{ranges[0][0]}_{ranges[-1][1]}.pdf')
+        fig.savefig(f'{stem[:max_stem_length]}_{ranges[0][0]}_{ranges[-1][1]}.pdf')
     # return fig
