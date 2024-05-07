@@ -701,9 +701,8 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
         ax1.errorbar(phi, plot_pt, fmt='.', color='k', linestyle='-')
         ax1.set_xlabel('phase')
         ax1.set_ylabel(ylabel)
-    max_stem_length = 10
     if stem != '':
-        fig.savefig(f'{stem[:max_stem_length]}_{Emin}_{Emax}_sum_profile.pdf')
+        fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}_sum_profile.pdf')
 
 
 
@@ -749,7 +748,6 @@ def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem='tot_profiles'):
     ax1.set_ylabel(ylabel)
 
     plt.legend(loc='best')
-    max_stem_length = 10
     if stem != '':
-        fig.savefig(f'{stem[:max_stem_length]}_{ranges[0][0]}_{ranges[-1][1]}.pdf')
+        fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}_sum_profile.pdf')
     # return fig
