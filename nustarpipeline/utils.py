@@ -2393,7 +2393,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     correlation vector
 
     Args:
-        pp (numpy array): the nergy or time-phase matrix
+        pp (numpy array): the energy or time-phase matrix
         plot (bool, optional): if making debug plots. Defaults to False.
         n_to_fit (int, optional): number of bins to use for the fit on each side of the peak. Defaults to 3.
 
@@ -2590,6 +2590,7 @@ def retrieve_nh(srcname):
     '''
 
     get Nh/1.0e22 to be used in spectral fitting or whatever
+    taken from heasarc
     inputs:
     par: srcname
     output:
@@ -2598,7 +2599,7 @@ def retrieve_nh(srcname):
     import requests
     from bs4 import BeautifulSoup
     import string
-    ra_src, dec_src = utils.get_target_coords_extern(srcname)
+    ra_src, dec_src =get_target_coords_extern(srcname)
     url = 'https://heasarc.gsfc.nasa.gov/cgi-bin/Tools/w3nh/w3nh.pl?Entry=' + str(ra_src) + '%2C+' + str(
         dec_src) + '&NR=GRB%2FSIMBAD%2BSesame%2FNED&CoordSys=Equatorial&equinox=2000&radius=0.1&usemap=0'
     html = requests.get(url).content
@@ -2643,6 +2644,8 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
             indexes = np.where(ee >= Emin)
         else:
             indexes = np.where(ee > Emin)
+    else:
+        indexes = np.where(ee > -100)
 
     ept = ee[indexes]
     pt = pp[indexes]
@@ -2696,7 +2699,7 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
     return summed_p, summed_dp
 
 
-def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem=''):
+def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem='tot_profiles'):
     '''
     plot summed profiles of different energy ranges.
     '''
@@ -2721,7 +2724,7 @@ def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem=''):
         plott = np.tile(pulse_mean, 2)
         dplott = np.tile(dpulse_mean, 2)
         if stem != '':
-            print_file = open(output_dir_figures + '/' + f'{stem}_{emin_value}_{emax_value}.dat', 'w')
+            print_file = open( f'{stem}_{emin_value}_{emax_value}.dat', 'w')
             for s in range(len(plott)):
                 print_file.write(str(phi[s]).ljust(20) + str(plott[s]).ljust(20) + str(dplott[s]).ljust(20) + '\n')
             print_file.close()
@@ -2736,5 +2739,5 @@ def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem=''):
 
     plt.legend(loc='best')
     if stem != '':
-        fig.savefig(output_dir_figures + '/' + f'{stem}_{energies[0][0]}_{energies[-1][1]}.pdf')
+        fig.savefig(f'{stem}_{ranges[0][0]}_{ranges[-1][1]}.pdf')
     # return fig
