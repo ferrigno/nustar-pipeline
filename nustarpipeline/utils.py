@@ -2590,9 +2590,9 @@ def retrieve_nh(srcname):
     '''
 
     get Nh/1.0e22 to be used in spectral fitting or whatever
-    taken from heasarc
+    taken from HEASARC
     inputs:
-    par: srcname
+    par: srcname, as in SINBAD
     output:
     Nh/1.0e22
     '''
@@ -2670,11 +2670,6 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
             axis = plt.gca()
         else:
             fig = plt.gcf()
-        '''
-        if normalize: 
-            summed_p = (summed_p - m) / s
-            summed_dp = summed_dp / s
-        '''
 
         if double_plot:
             phi = np.linspace(0, 2, 2 * pt.shape[1])
@@ -2692,9 +2687,11 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
 
         ax1 = plt.subplot(111)
         ax1.errorbar(phi, plot_pt, fmt='.', color='k', linestyle='-')
-
+    max_stem_length = 10
     if stem != '':
-        fig.savefig(f'{stem}_{Emin}_{Emax}_sum_profile.pdf')
+        fig.savefig(f'{stem[:max_stem_length]}_{Emin}_{Emax}_sum_profile.pdf')
+
+
 
     return summed_p, summed_dp
 
