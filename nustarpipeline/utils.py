@@ -2664,7 +2664,6 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
         summed_dp = summed_dp / s
 
     if plot:
-        import matplotlib.pyplot as plt
         if axis is None:
             fig = plt.figure()
             axis = plt.gca()
@@ -2687,6 +2686,8 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
 
         ax1 = plt.subplot(111)
         ax1.errorbar(phi, plot_pt, fmt='.', color='k', linestyle='-')
+        ax1.set_xlabel('phase')
+        ax1.set_ylabel(ylabel)
     max_stem_length = 10
     if stem != '':
         fig.savefig(f'{stem[:max_stem_length]}_{Emin}_{Emax}_sum_profile.pdf')
