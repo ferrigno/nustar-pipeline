@@ -1151,10 +1151,10 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
     if output_file is not None:
         with open(output_file, 'w') as out:
             out.write('e de A1 dA1 phi1 pdhi1 A2 dA2 phi2 dphi2\n')
-            for i in ind_selected:
+            for j,i in enumerate(ind_selected):
                 out.write( '%e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
-                                                    As[i], dAs[i], phi0[i], dphases[i],
-                                                    A2s[i], dA2s[i], phi0_2[i], dphases2[i]) )
+                                                    As[j], dAs[j], phi0[j], dphases[j],
+                                                    A2s[j], dA2s[j], phi0_2[j], dphases2[j]) )
             
 
 
