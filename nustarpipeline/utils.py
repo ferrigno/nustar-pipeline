@@ -736,7 +736,7 @@ n
 %19.12e
 %19.12e
 %19.12e
-0
+%19.12e
 n
 %f
 0
@@ -755,7 +755,7 @@ y
 %19.12e
 %19.12e
 %19.12e
-0
+%19.12e
 n
 %f
 0
@@ -764,7 +764,7 @@ n
 %f
 '''
 
-def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None):
+def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None, nudotdot=0.):
     """It builds the time-phase matrix
 
     Args:
@@ -777,6 +777,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
         nudot (int, optional): frequency derivative. Defaults to 0.
         t_ref (int, optional): folding reference time (<=0 it takes the first time). Defaults to 0 to take the first time.
         user_gti (str, optional): file name for user GTI, default None skips the GTI selection
+        nudotdot (int, optional): frequency second derivative. Defaults to 0.
 
     Raises:
         It writes the time phase matrixes in fits format
@@ -796,12 +797,12 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
             with open('timing_cmd.txt', 'w') as ff:
                 if orbitfile is None:
                     ff.write(tphase_cmd % ('%s%s_TPHASE.fits' % (tt, unit),
-                                     n_bins, t_ref, freq, nudot, t_step, min_en, max_en) )
+                                     n_bins, t_ref, freq, nudot, nudotdot, t_step, min_en, max_en) )
                 else:
                     if not os.path.isfile(orbitfile):
                         raise FileExistsError('File %s does not exist' % orbitfile)
                     ff.write(tphase_cmd_orbit % ('%s%s_TPHASE.fits' % (tt, unit), orbitfile,
-                                           n_bins, t_ref, freq, nudot, t_step, min_en, max_en))
+                                           n_bins, t_ref, freq, nudot, nudotdot, t_step, min_en, max_en))
                     # print(tphase_cmd_orbit % ('%s%s_TPHASE.fits' % (tt, unit), orbitfile,
                     #                        n_bins, t_ref, freq, nudot, t_step, min_en, max_en))
 
