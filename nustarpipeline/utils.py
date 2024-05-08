@@ -1145,10 +1145,10 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
     if output_file is not None:
         with open(output_file, 'w') as out:
             out.write('e de A1 dA1 phi1 pdhi1 A2 dA2 phi2 dphi2\n')
-            for i in ind_selected:
+            for j,i in enumerate(ind_selected):
                 out.write( '%e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
-                                                    As[i], dAs[i], phi0[i], dphases[i],
-                                                    A2s[i], dA2s[i], phi0_2[i], dphases2[i]) )
+                                                    As[j], dAs[j], phi0[j], dphases[j],
+                                                    A2s[j], dA2s[j], phi0_2[j], dphases2[j]) )
             
 
 
@@ -2387,7 +2387,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     correlation vector
 
     Args:
-        pp (numpy array): the nergy or time-phase matrix
+        pp (numpy array): the energy or time-phase matrix
         plot (bool, optional): if making debug plots. Defaults to False.
         n_to_fit (int, optional): number of bins to use for the fit on each side of the peak. Defaults to 3.
 
@@ -2578,3 +2578,34 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         fig.savefig(stem+'_lag_correlation.png' )
 
     return lags, lag_errors, correlations, correlation_errors
+
+
+def retrieve_nh(srcname):
+    '''
+
+    get Nh/1.0e22 to be used in spectral fitting or whatever
+    taken from HEASARC
+    inputs:
+    par: srcname, as in SINBAD
+    output:
+    Nh/1.0e22
+    '''
+    import requests
+    from bs4 import BeautifulSoup
+    import string
+    ra_src, dec_src =get_target_coords_extern(srcname)
+    url = 'https://heasarc.gsfc.nasa.gov/cgi-bin/Tools/w3nh/w3nh.pl?Entry=' + str(ra_src) + '%2C+' + str(
+        dec_src) + '&NR=GRB%2FSIMBAD%2BSesame%2FNED&CoordSys=Equatorial&equinox=2000&radius=0.1&usemap=0'
+    html = requests.get(url).content
+    soup = BeautifulSoup(html)
+    a = soup.get_text()
+    b = np.array(a.splitlines())
+    infoline = np.where(['Average' in line for line in b])
+    b[infoline][0].split()
+    nh = b[infoline][0].split()[-1]
+    nh = float(nh) / 1.0e22
+    nh = round(nh, 3)
+    return nh
+
+
+
