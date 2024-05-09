@@ -279,12 +279,6 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
     return nu_start, nu_stop
     
 
-    
-    
-
-
-
-
 enphase_cmd='''17
 list_evt.txt
 none
@@ -294,7 +288,7 @@ n
 %19.12e
 %19.12e
 %19.12e
-0
+%19.12e
 n
 %f
 %f
@@ -314,7 +308,7 @@ n
 %19.12e
 %19.12e
 %19.12e
-0
+%19.12e
 y
 %s
 0
@@ -334,7 +328,7 @@ y
 %19.12e
 %19.12e
 %19.12e
-0
+%19.12e
 n
 %f
 %f
@@ -355,7 +349,7 @@ y
 %19.12e
 %19.12e
 %19.12e
-0
+%19.12e
 y
 %s
 0
@@ -382,7 +376,8 @@ no
 
 '''
 
-def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None):
+def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None,
+                 nudodot=0):
     
     '''
     Wrapper on timingsuite to produce Energy - Phase matrixes for source and background for both FPM units.
@@ -395,6 +390,7 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
     :param nudot: spinn requency derivative (default is 0)
     :param t_ref: reference time for folding (if <= 0, it adds to the first time)
     ;param user_gti : user GTI file (defaults to None to avoid extraction)
+    ;nudotdot (int, optional): frequency second derivative. Defaults to 0.
     :return: it writes the fits files sourceA_ENPHASE.fits sourceB_ENPHASE.fits
                         backgroundA_ENPHASE.fits backgroundB_ENPHASE.fits
     '''
@@ -415,12 +411,12 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                 with open('timing_cmd.txt', 'w') as ff:
                     if type(en_step) == float:
                         ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit),
-                                         n_bins, t_ref, freq, nudot, en_step, min_en, max_en) )
+                                         n_bins, t_ref, freq, nudot, nudodot, en_step, min_en, max_en) )
                     else:
                         if not os.path.isfile(en_step):
                             raise FileExistsError('File %s does not exist' % en_step)
                         ff.write(enphase_cmd_binfile % ('%s%s_ENPHASE.fits' % (tt, unit),
-                                                n_bins, t_ref, freq, nudot, en_step))
+                                                n_bins, t_ref, freq, nudot, nudodot, en_step))
             else:
                 if not os.path.isfile(orbitfile):
                     raise FileExistsError('File %s does not exist' % orbitfile)
@@ -428,12 +424,12 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                 with open('timing_cmd.txt', 'w') as ff:
                     if type(en_step) == float:
                         ff.write(enphase_cmd_orbit % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
-                                     n_bins, t_ref, freq, nudot, en_step, min_en, max_en) )
+                                     n_bins, t_ref, freq, nudot, nudotdot, en_step, min_en, max_en) )
                     else:
                         if not os.path.isfile(en_step):
                             raise FileExistsError('File %s does not exist' % en_step)
                         ff.write(enphase_cmd_orbit_binfile % ('%s%s_ENPHASE.fits' % (tt, unit), 
-                        orbitfile, n_bins, t_ref, freq, nudot, en_step))
+                        orbitfile, n_bins, t_ref, freq, nudot, nudodot, en_step))
             
             run()
             shutil.copy('%s%s_ENPHASE.fits' % (tt, unit), '%s%s_ENPHASE_%03d.fits' % (tt, unit, n_bins))
@@ -511,7 +507,7 @@ def pad_matrix_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max):
 def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_counts=False, subtract_background=True):
     '''
     Read matrix from one NuSTAR unit and optionally subtract the background.
-    Note that if background_difference_limit>0, the output source and background matrixes might have different shape
+    Note that if background_difference_limit>0, the output source and background matrices might have different shapes
 
     :param kind: 'E' for Energy-Phase, 'T' for Time-Phase
     :param unit: 'A' or 'B' for FPM unit
