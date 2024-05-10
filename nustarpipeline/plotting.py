@@ -702,7 +702,7 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
         ax1.set_xlabel('phase')
         ax1.set_ylabel(ylabel)
     if stem != '':
-        fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}_sum_profile.pdf')
+        fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}.pdf')
 
 
 
@@ -749,5 +749,5 @@ def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem='tot_profiles'):
 
     plt.legend(loc='best')
     if stem != '':
-        fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}_sum_profile.pdf')
+        fig.savefig(f'{stem}_{emin_value:.2f}_{emax_value:.2f}.pdf')
     # return fig
