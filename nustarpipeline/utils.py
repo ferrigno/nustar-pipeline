@@ -2621,8 +2621,7 @@ def retrieve_nh(srcname):
 
 # The Function
 def find_sudden_changes(
-        input_e,input_y,input_de,input_dy, p0 = 0.05,
-        second_derivative_search = False, logscale_e = False, use_ncp_prior = False, poly_detrend= False
+        input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False
     ):
     """ Find sudden changes/edges into a spectrum using Bayesian blocks (Scargle et al. 2013).
         It is possible to use a logarithmic scaling for the energies.
@@ -2644,7 +2643,7 @@ def find_sudden_changes(
 
     if logscale_e:
         e = np.log10(input_e)
-        de = (1/input_e)*input_de # simple error propagation 
+        de = (1/input_e)*input_de # simple error propagation
     else:
         e = input_e
         de = input_de
