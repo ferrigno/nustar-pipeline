@@ -173,16 +173,16 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
         n_bins (int, optional): number of pulse bins to use. Defaults to 32.
         unit (str, optional): the NuSTAR unit to use. Defaults to 'A'.
         orbitfile (str, optional): The orbit file for correction. Defaults to None.
-        actual_search (bool, optional): If true it will run the epoch folding, 
-                                        if false it will read the output of aprevious search stored in the file ef_pipe_res.dat. 
+        actual_search (bool, optional): If true it will run the epoch folding,
+                                        if false it will read the output of aprevious search stored in the file ef_pipe_res.dat.
                                         Defaults to True.
 
     Raises:
         FileExistsError: FileExistsError in case the orbit file is given but not found
 
     Returns:
-        float: the most probable spin frequency 
-    """                        
+        float: the most probable spin frequency
+    """
 
     if actual_search:
         with open('list_evt.txt', 'w') as ff:
@@ -232,7 +232,7 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
 
     Returns:
         nu_start, nu_stop: minimum and maximum frequencies to search
-    """    
+    """
 
     # import hratio
     # lc_unbinned = hratio.light_curve()
@@ -243,7 +243,7 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
     #frequencies = np.arange(min_freq, max_freq, min_freq)
     #power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).power(frequencies)
     #frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
-    
+
     if orbitfile is None:
         binary_flag = 'n'
         str_orbitfile = 'none.dat'
@@ -267,17 +267,16 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
     nu_start = max_freq * (1.-freq_search_interval)
     nu_stop = max_freq * (1.+freq_search_interval)
     logger.info("We suggest to explore from %f to %f Hz" %(nu_start, nu_stop))
-    
+
     if plot_filename is not None:
         plt.figure()
-        plt.loglog(frequencies, power) 
+        plt.loglog(frequencies, power)
         plt.xlabel('Frequency [Hz]')
         plt.ylabel('Power (Lomb-Scargle)')
         plt.axvspan(nu_start, nu_stop, alpha=0.5, color='cyan')
         plt.savefig(plot_filename)
 
     return nu_start, nu_stop
-    
 
 enphase_cmd='''17
 list_evt.txt
@@ -378,7 +377,7 @@ no
 
 def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None,
                  nudodot=0):
-    
+
     '''
     Wrapper on timingsuite to produce Energy - Phase matrixes for source and background for both FPM units.
     :param freq: spin frequency
@@ -428,13 +427,13 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                     else:
                         if not os.path.isfile(en_step):
                             raise FileExistsError('File %s does not exist' % en_step)
-                        ff.write(enphase_cmd_orbit_binfile % ('%s%s_ENPHASE.fits' % (tt, unit), 
+                        ff.write(enphase_cmd_orbit_binfile % ('%s%s_ENPHASE.fits' % (tt, unit),
                         orbitfile, n_bins, t_ref, freq, nudot, nudodot, en_step))
-            
+
             run()
             shutil.copy('%s%s_ENPHASE.fits' % (tt, unit), '%s%s_ENPHASE_%03d.fits' % (tt, unit, n_bins))
 
-            
+
 
 def pad_matrices_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max, pp2, dpp2, tolerance=1e-2):
     '''
@@ -522,7 +521,7 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_
              dpp matrix of uncertainties
              pp_b background matrix
              dpp_b matrix of background uncertainties
-             
+
     '''
     import astropy.io.fits as pf
 
@@ -545,10 +544,10 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_
     if nbins is not None:
         fname_src += '_%03d' % nbins
         fname_bck += '_%03d' % nbins
-    
+
     fname_src += '.fits'
     fname_bck += '.fits'
-    
+
     logger.info('Reading %s and %s' % (fname_src, fname_bck))
 
     ff = pf.open(fname_src, 'readonly')
@@ -630,14 +629,14 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
     sourceB_TPHASE_032.fits
 
     (Note that if background_difference_limit>0, the method is not tested as the output source and background matrixes might have different shape)
-    
+
     :param kind: 'E' for ENERGY-Phase, 'T'  for 'TIME-Phase
     :param background_difference_limit: if >0 removes at most this number of rows to match background and source matrixes
                                         if <=0 it pads the smalle matrix with zeros (default -1)
     :param subtract background: boolean to subtract the background (default true)
-    :param nbins Specify the number of phase bins of the matrix to read (it should be present) if None it takes the 
+    :param nbins Specify the number of phase bins of the matrix to read (it should be present) if None it takes the
     :return:
-    x_min array of minimum times or energies 
+    x_min array of minimum times or energies
     x_max array of maximum times or energies
     pp matrix
     dpp matrix uncertainties
@@ -657,7 +656,7 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
         dpp = np.sqrt(dptA[indA, :] ** 2 + dptB[indB, :] ** 2)
         pp_b = ptbA[indA, :] + ptbB[indB, :]
         dpp_b = np.sqrt(dptbA[indA, :] ** 2 + dptbB[indB, :] ** 2)
-        
+
     else:
         #print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         t_min, t_max, ptA, dptA, _, _, ptB, dptB = \
@@ -672,7 +671,7 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1, use_counts=False
         dpp = np.sqrt(dptA ** 2 + dptB ** 2)
         pp_b = ptbA + ptbB
         dpp_b = np.sqrt(dptbA ** 2 + dptbB ** 2)
-        
+
 
     logger.info('Matrix for unit A has size %d x %d ' % (ptA.shape[0], ptA.shape[1]))
     logger.info('Matrix for unit B has size %d x %d ' % (ptB.shape[0], ptB.shape[1]))
@@ -777,7 +776,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32, orbitfile=
 
     Raises:
         It writes the time phase matrixes in fits format
-    """    
+    """
     for tt in ['source', 'background']:
         for unit in ['A', 'B']:
             with open('list_evt.txt', 'w') as ff:
@@ -915,7 +914,7 @@ def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix, 
                 if background_matrix is not None:
                     p1_b += pp_b[i2, :]
                     dp1_b = np.sqrt(dp1_b ** 2 + dpp_b[i2, :] ** 2)
-                    
+
                 # print("i2", i2)
                 # print(np.count_nonzero(p1), np.count_nonzero(pp[i2, :]))
                 #It may happen that 1 background photon (negative rate) makes a bin to zero
@@ -940,7 +939,7 @@ def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix, 
             return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses), np.array(new_pulses_b), np.array(dnew_pulses_b)
 
 
-def pulsed_fraction_area(c, dc, background=None, background_error=None): 
+def pulsed_fraction_area(c, dc, background=None, background_error=None):
     """It computes the pulsed fraction with the Area method (ref. )
     remember PF is a factor  of about 1.4 the other PFs
 
@@ -967,7 +966,7 @@ def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
 
     Returns:
         a, b, sigma_a, sigma_b (numpy arrays): these vectors
-    """    
+    """
     N = np.size(counts)
     A = np.zeros(K)
     B = np.zeros(K)
@@ -975,27 +974,27 @@ def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
     b = np.zeros(K)
     sigma2_a = np.zeros(K)
     sigma2_b = np.zeros(K)
-    
+
     for k in range(K):
-        
+
         argsinus = (2 * np.pi * (k + 1) * np.arange(1,N+1, dtype=float)) / N
-        
+
         L = counts * np.cos(argsinus)
-        
+
         M = counts * np.sin(argsinus)
-        
+
         P = counts_err ** 2 * np.cos(argsinus) ** 2
         O = counts_err ** 2 * np.sin(argsinus) ** 2
         #
         A[k] = np.sum(L)
-        
+
         B[k] = np.sum(M)
-        
+
         SIGMA_A = np.sum(P)
         SIGMA_B = np.sum(O)
         #
         a[k] = A[k] / N
-        
+
         b[k] = B[k] / N
         sigma2_a[k] =  SIGMA_A / N**2
         sigma2_b[k] =  SIGMA_B / N**2
@@ -1004,7 +1003,7 @@ def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
 
 def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None, background_error=None, plot=False, label='', verbose=False,
                                  statistics='cstat', level=0.1):
-    
+
     """pulsed fractio computation
         following Archibald et al (2014) that uses de Jager et al. (1986)
     Args:
@@ -1017,7 +1016,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
         :param label: to save the plot with name "rms_`label`.pdf", if label=='' it does not save the plot
         ;parma verbose (bool): if true it returns both pulsed_frac, n_harm, if false just the pulsed_frac
         ;param background the vector of the background
-        ;param backgroun_error the uncertainty vector of the background        
+        ;param backgroun_error the uncertainty vector of the background
         statistics (str, optional) : the method to compute the optimal number of harmonics (chi2, cstat, archibald) de cstat, see the function get_n_harm
 
     Returns:
@@ -1027,14 +1026,14 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
 
     a0 = np.mean(counts)
     N = np.size(counts)
- 
+
     if n_harm <= 0:
         K = get_n_harm(counts, counts_err, n_harm_min=2, n_harm_max=-1, statistics=statistics, level=level)
     elif n_harm > N/2:
         K = int(N/2)
     else:
         K = n_harm
-   
+
     a, b, sigma2_a, sigma2_b = compute_a_b_sigma_a_sigma_b(counts, counts_err, K)
 
     somma = a[0:K] ** 2 + b[0:K] ** 2
@@ -1060,7 +1059,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, background=None,
     if plot:
         import matplotlib.pyplot as plt
         f = np.linspace(0, 1, int(N))
-        
+
         plt.errorbar(f, counts, yerr=counts_err, fmt='.',color=col[K])
         plt.plot(f, counts, linestyle='--', color=col[K])
         #plt.text(0.4,120,str(K)+'  harmonics',color = col[K])
@@ -1104,9 +1103,9 @@ def subtract_background(a0, background, background_error):
     return a0_out
 
 def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True,
-               margin=0.5, debug=True, distance_factor=2, output_figure_file=None, 
+               margin=0.5, debug=True, distance_factor=2, output_figure_file=None,
                output_file=None, read=False):
-    
+
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
             ee_pulsed, dee_pulsed, \
@@ -1127,7 +1126,7 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
     A2s = []
     dA2s = []
 
-    
+
     for i in ind_selected:
         y=pp[i,:]
         dy=dpp[i,:]
@@ -1153,23 +1152,23 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
                 out.write( '%e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
                                                     As[j], dAs[j], phi0[j], dphases[j],
                                                     A2s[j], dA2s[j], phi0_2[j], dphases2[j]) )
-            
+
 
 
 
     if plot and ee_pulsed is not None and dee_pulsed is not None:
         color = iter(plt.cm.viridis(np.linspace(0, 1, 5)))
         fig,ax = plt.subplots(2,2, sharex=True,figsize=(8,6))
-        ax[0][0].errorbar(ee_pulsed[ind_selected], phi0, xerr=dee_pulsed[ind_selected], 
+        ax[0][0].errorbar(ee_pulsed[ind_selected], phi0, xerr=dee_pulsed[ind_selected],
                         yerr=dphases, linestyle='', marker='.',color=next(color))
         ax[0][0].set_ylabel('$\phi_1$')
-        ax[1][0].errorbar(ee_pulsed[ind_selected], As, xerr=dee_pulsed[ind_selected], 
+        ax[1][0].errorbar(ee_pulsed[ind_selected], As, xerr=dee_pulsed[ind_selected],
                         yerr=dAs, linestyle='', marker='.',color=next(color))
         ax[1][0].set_ylabel('$A_1$')
-        ax[0][1].errorbar(ee_pulsed[ind_selected], phi0_2, xerr=dee_pulsed[ind_selected], 
+        ax[0][1].errorbar(ee_pulsed[ind_selected], phi0_2, xerr=dee_pulsed[ind_selected],
                         yerr=dphases2, linestyle='', marker='.',color=next(color))
         ax[0][1].set_ylabel('$\phi_2$')
-        ax[1][1].errorbar(ee_pulsed[ind_selected], A2s, xerr=dee_pulsed[ind_selected], 
+        ax[1][1].errorbar(ee_pulsed[ind_selected], A2s, xerr=dee_pulsed[ind_selected],
                         yerr=dA2s, linestyle='', marker='.',color=next(color))
         ax[1][1].set_ylabel('$A_2$')
         #fig.tight_layout()
@@ -1179,15 +1178,15 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
             aa.set_xscale('log')
         if output_figure_file is not None:
             plt.savefig(output_figure_file)
-        
-    
+
+
     return np.array(As), np.array(dAs), np.array(phi0), np.array(dphases), \
             np.array(A2s), np.array(dA2s), np.array(phi0_2), np.array(dphases2)
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', output_file=None, read_pf=False,
-                        pp_back=None, dpp_back=None, n_harms=1, verbose=False, level=5e-2, 
+                        pp_back=None, dpp_back=None, n_harms=1, verbose=False, level=5e-2,
                         use_poisson=True, statistics='cstat', plot=False, **kwargs):
-    """ this functions is made to be a wrapper of different 
+    """ this functions is made to be a wrapper of different
     methods to compute the pulsed fraction at each selected energy bin
 
     Args:
@@ -1200,8 +1199,8 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
         read_pf (bool, optional): _description_. Defaults to False.
 
     Returns:
-       
-        output files: 
+
+        output files:
                1. the fit result
                2. the fit results to be plotted in a file
                3. Figure in pdf
@@ -1234,7 +1233,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
             x_b = None
             dx_b = None
         if method_calc_rms=='minmax':
-            #Min/MAX 
+            #Min/MAX
             pulsed_frac[i], dpulsed_frac[i] = pulse_fraction_from_data_min_max(x,dx,background=x_b,
                                                                 background_error=dx_b)
         elif method_calc_rms=='explicit_rms':
@@ -1256,28 +1255,28 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
         elif method_calc_rms == 'adaptive':
 
             if not verbose:
-                pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=n_harms, 
-                                                            plot=plot, 
+                pulsed_frac[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=n_harms,
+                                                            plot=plot,
                                                             verbose=verbose, background=x_b,
                                                                     background_error=dx_b, statistics=statistics, **kwargs)
-                
-                dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level, 
-                                                            n_harm_min=2, n_harm_max=-1, 
-                                                                verbose=verbose,  n_simul=1000, plot=plot, 
+
+                dpulsed_frac[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level,
+                                                            n_harm_min=2, n_harm_max=-1,
+                                                                verbose=verbose,  n_simul=1000, plot=plot,
                                                                 use_poisson=use_poisson, background=x_b,
                                                                     background_error=dx_b, statistics=statistics, **kwargs)
             else:
-                pulsed_frac[i], n_harm[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=-1, 
-                                                            plot=plot, 
+                pulsed_frac[i], n_harm[i] = fft_pulsed_fraction(x, dx, level=level, n_harm_min=2, n_harm_max=-1,
+                                                            plot=plot,
                                                             verbose=verbose, background=x_b,
                                                                     background_error=dx_b, statistics=statistics)
-                
-                dpulsed_frac[i], dn_harm_min[i], dn_harm_max[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level, 
-                                                            n_harm_min=2, n_harm_max=-1, 
-                                                                verbose=verbose,  n_simul=1000, plot=plot, 
+
+                dpulsed_frac[i], dn_harm_min[i], dn_harm_max[i] = get_error_from_simul(x,dx, fft_pulsed_fraction, level=level,
+                                                            n_harm_min=2, n_harm_max=-1,
+                                                                verbose=verbose,  n_simul=1000, plot=plot,
                                                                 use_poisson=use_poisson, background=x_b,
-                                                                    background_error=dx_b, statistics=statistics, **kwargs)            
-                
+                                                                    background_error=dx_b, statistics=statistics, **kwargs)
+
         elif method_calc_rms == 'area':
             pulsed_frac[i] = pulsed_fraction_area(x,dx, background=x_b,
                                                                 background_error=dx_b)
@@ -1286,7 +1285,7 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
         elif method_calc_rms == 'counts':
             pulsed_frac[i] = pf_rms_counts(x,dx, background=x_b,
                                                                 background_error=dx_b )
-            dpulsed_frac[i] = get_error_from_simul(x,dx, pf_rms_counts, n_simul=1000, 
+            dpulsed_frac[i] = get_error_from_simul(x,dx, pf_rms_counts, n_simul=1000,
                                                             use_poisson=use_poisson, background=x_b,
                                                                 background_error=dx_b, **kwargs)
         else:
@@ -1303,24 +1302,24 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', o
         with open(output_file, 'w') as ff:
             ff.write("Energy Energy_error PF PF_error\n")
             for i in range(0, len(e_min)):
-                ff.write("%.2f %.2f %.4f %.4f\n" % (ee_pulsed[i], dee_pulsed[i], 
+                ff.write("%.2f %.2f %.4f %.4f\n" % (ee_pulsed[i], dee_pulsed[i],
                             pulsed_frac[i], dpulsed_frac[i]))
     return ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac
 
 def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, debug_plots=True, e1=10, e2=20, ylabel = 'PF',
-                              stem='', poly_deg=[3, 3], title='', save_plot=True, e_threshold=0.3, 
+                              stem='', poly_deg=[3, 3], title='', save_plot=True, e_threshold=0.3,
                               division_derivative_order=2, max_n_high_lines = 2, forced_gaussian_centroids = [],
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
-                              y_lim=[0,1], 
+                              y_lim=[0,1],
                               noFe=False, threshold_p_value=5e-2,ax1=None, ax2=None, **kwargs):
     """This function implements performs a fit of the pulsed fraction spectrum.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
     The general idea is to split the pulsed fraction into two regions, based on the flex of the function.
     Then to fit the lower energy checking for a gaussian feature in correspondence of the iron line complex.
-    Then we look for minima of the PF in the highest part and insert gussians to model features associated with 
-    cyclotron resonant scattering features. 
+    Then we look for minima of the PF in the highest part and insert gussians to model features associated with
+    cyclotron resonant scattering features.
     If there are too may minima, we reduce them.
     Logic is included to comply with few points.
 
@@ -1335,20 +1334,20 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         ylabel (str) : label of the y axis. Default 'PF', first, second for amplitude of 1st and 2nd hamonics, respectively
         Note that if you put e1>=e2, we will use only one interval.
         stem (str, optional): a string in fron of output plot names. Defaults to ''.
-        poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3. If <0, it inreases the value until a p-value of 
+        poly_deg (int or list of int, optional): degree of the polynomial. Defaults to 3. If <0, it inreases the value until a p-value of
                                                 at least threshold_p_value is reached
         title (str, optional): title of the plots. Defaults to ''.
         save_plot (bool, optional): if plots should be saved Defaults to True.
         e_threshold (float, optional): if energies of PF minima differ in relative terms less than this values, they are reduced.
                                        ex.: if the algorithm finds minima at 32 and 35 keV, it retains only 32.
-                                       This is used also as a range for the centroid search from (1-e_treshold)*e_centroid to 
+                                       This is used also as a range for the centroid search from (1-e_treshold)*e_centroid to
                                        (1+e_treshold)*e_centroid Defaults to 0.3.
         division_derivative_order (int, optional): order of the derivative to search for the division, if 2 it searches a flex. Defaults to 2.
         max_n_high_lines (int, optional): do not use more gaussians thn this. Defaults to 2.
         forced_gaussian_centroids (list, optional): you can force the initial centroid energies with this parameter. Defaults to [].
-        forced_gaussian_amplitudes (list, optional): you can force the initial amplitudes with this parameter, if the length of the list 
+        forced_gaussian_amplitudes (list, optional): you can force the initial amplitudes with this parameter, if the length of the list
                                                     is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
-        forced_gaussian_sigmas (list, optional): you can force the initial sigmas with this parameter, if the length of the list 
+        forced_gaussian_sigmas (list, optional): you can force the initial sigmas with this parameter, if the length of the list
                                                  is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
         y_lim : limits for the plotting. Defaults to [0,1]
         noFe : exclude the 6.4 keV Gaussian feature, defaults to False
@@ -1356,14 +1355,12 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     Returns:
         a dictionary of results
         two fitting objects for the two ranges (the output of utils.fit_pulsed_frac). if only one is used, the second is None.
-     """    
+     """
     from scipy import interpolate
 
 
     if type(poly_deg) is not list:
         poly_deg = [poly_deg]
-    else:
-        poly_deg = poly_deg
 
     smoothing = interpolate.UnivariateSpline(ee_pulsed, pulsed_frac, w=1./dpulsed_frac, k=3)
     fake_en = np.linspace(ee_pulsed[0], ee_pulsed[-1], 1000)
@@ -1407,26 +1404,26 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         center=[]
         sigma =[]
         amplitude=[]
-        n_gauss=0 
+        n_gauss=0
     else:
         center=[[6.5, 5.5, 7.5]]
         sigma=[[0.2,0.0,2.0]]
         amplitude=[[0.,-1.,1.]]
         n_gauss=1
 
-    
+
     e_turn = 0
-    
+
     #We start building the outputdictionary
     output_dict = {}
-    
-    
+
+
     if make_double_fit:
         if division_derivative_order == 2:
             e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv_2, None, ind_range1)
         else:
             e_turn = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, ind_range1)
-        
+
         if len(e_turn) == 0:
             logger.info('Using the minimum derivative instead of zero in dividing regimes')
             e_turn = get_minimum(fake_en, smoothed_pulsed_frac_deriv, ind_range1)
@@ -1443,7 +1440,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         ind_low = ee_pulsed <= e_turn
         ind_high = ee_pulsed > e_turn
         logger.info('We use %d points in the low-energy' % np.sum(ind_low))
-        
+
     else:
         #all values
         ind_low = ee_pulsed > 0
@@ -1456,7 +1453,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                 sigma += [[ee,0,2*ee] for ee in forced_gaussian_sigmas ]
             else:
                 sigma = [[1+0*ee,0,5] for ee in forced_gaussian_centroids]
-            
+
             if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids) and str(forced_gaussian_amplitudes[0]) != '':
                 amplitude += [[ee,-4*np.abs(ee),2*np.abs(ee)] for ee in forced_gaussian_amplitudes ]
             else:
@@ -1465,21 +1462,21 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
 
 
-    pulsed_fit_low, deg_poly_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low], 
-                                        pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss, 
+    pulsed_fit_low, deg_poly_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low],
+                                        pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss,
                                        center=center,
                                         sigma=sigma,
                                         amplitude=amplitude, ylabel = ylabel,
                                        degree_pol=poly_deg[0], plot_final=True, stem=stem+'low', y_lim=y_lim,
                                        threshold_p_value=threshold_p_value)
-    
+
     output_dict.update({'pulsed_fit_low': pulsed_fit_low,
                         'deg_poly_low': deg_poly_low})
 
     if make_double_fit:
 
         e_cyc = get_zeros(fake_en, smoothed_pulsed_frac_deriv, smoothed_pulsed_frac_deriv_2, fake_en>e_turn)
-        
+
         if len(e_cyc)>1:
             logger.info("Checking for too close Gaussians in %d elements" % len(e_cyc))
             diff_e_cyc= ( 1- e_cyc[0:-1]/e_cyc[1:] )
@@ -1489,7 +1486,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     #         print(ind_stay)
             e_cyc = [e_cyc[0]] + [ee for ee in e_cyc[1:][ind_stay]]
             logger.info("Kept %d gaussians" % len(e_cyc))
-        
+
         n_gauss = len(e_cyc)
         if n_gauss > 0 and max_n_high_lines > 0 and len(forced_gaussian_centroids) == 0:
             center = [ [ee, (1-e_threshold)*ee, (1+e_threshold)*ee] for ee in e_cyc[0:max_n_high_lines]]
@@ -1502,7 +1499,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                 sigma = [[ee,0,2*ee] for ee in forced_gaussian_sigmas ]
             else:
                 sigma = [[1+0*ee,0,3] for ee in forced_gaussian_centroids]
-            
+
             if len(forced_gaussian_amplitudes) == len(forced_gaussian_centroids):
                 amplitude = [[ee,-2*ee,4*ee] for ee in forced_gaussian_amplitudes ]
             else:
@@ -1513,29 +1510,29 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
             sigma = []
             amplitude = []
             n_gauss = 0
-            
+
         #print(center,sigma,amplitude)
         logger.info('We use %d points in the high-energy' % np.sum(ind_high))
         high_poly_deg = poly_deg[-1]
-        
+
         if np.sum(ind_high) <= high_poly_deg + n_gauss * 3:
             logger.info("Reducing polynomial order")
             while (np.sum(ind_high) <= high_poly_deg + n_gauss * 3) and high_poly_deg >0:
-                
+
                 high_poly_deg -= 1
-            
+
             if (np.sum(ind_high) <= high_poly_deg + n_gauss * 3):
                 n_gauss = 0
                 center = []
                 sigma = []
                 amplitude = []
                 high_poly_deg=1
-        
+
         logger.info('We fit an order %d polynomial in the high-energy section' % high_poly_deg)
         logger.info('We fit %d gaussians in the high-energy section' % n_gauss)
-        
-        pulsed_fit_high, deg_poly_high = fit_pulsed_frac(ee_pulsed[ind_high],dee_pulsed[ind_high], 
-                                            pulsed_frac[ind_high], dpulsed_frac[ind_high], n_gauss=n_gauss, 
+
+        pulsed_fit_high, deg_poly_high = fit_pulsed_frac(ee_pulsed[ind_high],dee_pulsed[ind_high],
+                                            pulsed_frac[ind_high], dpulsed_frac[ind_high], n_gauss=n_gauss,
                                         center=center,
                                             sigma=sigma,
                                             amplitude=amplitude,
@@ -1545,24 +1542,24 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         pulsed_fit_high = None
         deg_poly_high = 0
 
-    output_dict.update({'pulsed_fit_high': pulsed_fit_high, 
-                        'deg_poly_high': deg_poly_high, 
+    output_dict.update({'pulsed_fit_high': pulsed_fit_high,
+                        'deg_poly_high': deg_poly_high,
                        'e_turn' : e_turn})
-    
-    
-    
-    global_fig = plot_pf(ee_pulsed, dee_pulsed, 
-            pulsed_frac, dpulsed_frac, 
-            e_turn, pulsed_fit_low, pulsed_fit_high, 
-            noFe, 
+
+
+
+    global_fig = plot_pf(ee_pulsed, dee_pulsed,
+            pulsed_frac, dpulsed_frac,
+            e_turn, pulsed_fit_low, pulsed_fit_high,
+            noFe,
             forced_gaussian_centroids,
             ylabel=ylabel, y_lim=y_lim,
             title=title, ax1=ax1, ax2=ax2)
-    
+
     if save_plot:
         global_fig.savefig(stem+'pulsed_fitted.pdf')
 
-    
+
 
     return output_dict
 
@@ -1583,7 +1580,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     :param pf: pulsed fraction
     :param dpf: pulsed fractio uncertainty
     :param stem: output prefix
-    :param degree_pol: degree of the polynomial to fit. If <0, it inreases the value until a p-value of 
+    :param degree_pol: degree of the polynomial to fit. If <0, it inreases the value until a p-value of
                                                 at least threshold_p_value is reached
     :param n_gauss: number of gaussian lines
     :param center: array of centers of gaussians [[initial_value, min, max]]
@@ -1602,7 +1599,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     from scipy.stats import chi2
 
     if len(center) != n_gauss or len(sigma) != n_gauss or len (amplitude) != n_gauss:
-        logger.error("You provided %d centers, %d sigmas, and %d amplitudes for %d gaussians" % (len(center), 
+        logger.error("You provided %d centers, %d sigmas, and %d amplitudes for %d gaussians" % (len(center),
                             len(sigma), len(amplitude), n_gauss))
         return
 
@@ -1619,7 +1616,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         running_degree_pol = degree_pol
     else:
         running_degree_pol = 1
-    
+
     p_value = 0
     old_p_value=0
 
@@ -1640,7 +1637,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
             mod = mod + gauss
 
 
-        
+
         #initialfit = mod.eval(pars, x=en)
 
         out = mod.fit(pf, pars, x=en, weights = 1./dpf)
@@ -1667,7 +1664,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         axes[0].set_ylabel(ylabel)
         axes[0].set_ylim(y_lim)
         axes[0].set_xlim(x_lim)
-        
+
 
         axes[1].errorbar(en, pf, xerr=den, yerr=dpf, fmt='.', color=col[0])
         for N in range(1, n_gauss+1):
@@ -1679,7 +1676,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         axes[1].set_ylabel(ylabel)
         axes[1].set_ylim(y_lim)
         axes[1].set_xlim(x_lim)
-        
+
         plt.savefig(stem + 'fit_results.pdf')
 
     #Is it of any use maybe to remove?
@@ -1711,7 +1708,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         ax1.set_xlim(x_lim)
         for N in range(1, n_gauss+1):
             ax1.axvline(center[N - 1][0], 0, 1, linestyle='--', color='cyan')
-        
+
         ax2.set_ylabel('Residuals')
         #ax1.set_ylim(-0.1, 1)
         ax2.errorbar(en, bb, xerr=den, yerr=1., fmt='.', color=col[2])
@@ -1735,7 +1732,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     using mcmc
     outputs: - corner plot
              - Maximum Likelihood Estimation
-             - Error @ 1,2,3 sigma  
+             - Error @ 1,2,3 sigma
 
 
     Parameters
@@ -1754,13 +1751,13 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     plot_corner : BOOLEAN
         if the corner_plot has to be plotted
     high_part : BOOLEAN
-        if True the latex labels interpret Gaussians as E_cyc, if False as E_Fe 
+        if True the latex labels interpret Gaussians as E_cyc, if False as E_Fe
     latex_dict :
         a dictionary for formatting labels in latex (default is from the module)
     title :
         a title for the plot
     stem :
-        the base outpt file, if == '' then no output 
+        the base outpt file, if == '' then no output
     read :
         if False it forces recumputation, if true, it tries to read output (experimental)
     para_hash :
@@ -1780,21 +1777,21 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
     output_base = stem + para_hash + '_posterior'
     output_base_nohash = stem + '_posterior'
-    
+
     if high_part:
         output_base += '-high'
         output_base_nohash += '-high'
-        
+
     else:
         output_base += '-low'
         output_base_nohash += '-low'
-    
+
     if read and os.path.isfile(output_base+'.json') and os.path.isfile(output_base+'.fits'):
         logger.warning('Experiemntal reconstruction of object, it assumes the same call as for construction')
         with open(output_base+'.json') as jf:
             json_string = jf.read()
         import lmfit
-        explore = lmfit.minimizer.MinimizerResult() 
+        explore = lmfit.minimizer.MinimizerResult()
         flatchain = Table.read(output_base+'.fits').to_pandas()
         # print(flatchain.shape)
         n_pars = flatchain.shape[1]
@@ -1803,7 +1800,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
             new_array[:,:, i] = flatchain[ff].values.reshape(new_array.shape[0:2])
         # print(new_array.shape)
         explore.nvarys = n_pars
-        explore.chain = new_array   
+        explore.chain = new_array
         explore.params = lmfit.Parameters()
         explore.params.loads(json_string)
         tmp_var_names = [pp for pp in explore.params if '_fwhm' not in pp and '_height' not in pp]
@@ -1811,7 +1808,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         # print(var_names, len(var_names))
         explore.var_names = var_names
         #TODO put it in json output and reconstruct
-        
+
         json_dict = json.loads(json_string)
         if 'extra' in json_dict:
             explore.chisqr = json_dict['extra']['chisqr']
@@ -1822,7 +1819,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
             explore.nfree = -1
     else:
         read = False
-        
+
     if hm_steps <= hm_jump :
         logger.error(" You almost did it!. However, the number of steps must be higher than the jumped ones:"
                      "hm_steps > hm_jump")
@@ -1833,10 +1830,10 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     if read is False:
         explore = model_fitted.emcee(params=pars, steps=hm_steps, nwalkers=hm_walkers,
                                 is_weighted=True, burn=hm_jump)
-        
+
         if explore.success is False:
             raise RuntimeError('lmfit MCMC failed')
-        
+
         var_names = explore.var_names
 
         highest_prob = np.argmax(explore.lnprob)
@@ -1867,7 +1864,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         if print_file:
 
             o_f_emcee = open(output_base + '.out', 'w')
-            
+
             o_f_emcee.write('# Maximum Likelihood Estimation from emcee \n#Parameter MLE Value Median Value Uncertainty \n')
             for name, param in pars2.items():
                 o_f_emcee.write(fmt(name, param.value, explore.params[name].value, explore.params[name].stderr) + '\n')
@@ -1889,7 +1886,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
             o_f_emcee.close()
 
-        
+
         flatchain_fits= Table.from_pandas(explore.flatchain)
         if stem != '':
             json_dump_dict = json.loads(explore.params.dumps(cls=NpEncoder))
@@ -1915,13 +1912,13 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
         emcee_plot = corner.corner(explore.flatchain, labels=labels, show_titles=True,
                                    plot_datapoints=False,figsize = (16,16), title_fmt='.1e')
-        if title != '':                      
+        if title != '':
             axes = emcee_plot.get_axes()
             index_title = int(np.floor(np.sqrt(len(axes))/2.))
             axes[index_title].set_title(title)
         if stem != '':
             emcee_plot.savefig(output_base_nohash+'_corner.pdf')
-            
+
     else:
         emcee_plot = None
 
@@ -2011,7 +2008,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
 
     if statistics == 'chi2' and dx is None:
         raise Exception('For chi2 statistics, you need to provide uncertaintis')
-    
+
     from scipy.stats import chi2
     from scipy.stats import norm
     import cashstatistic as cstat
@@ -2043,7 +2040,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
             dof = max(1, n - (1 + 2 * (n_harm - 1)))
             chi2_sf = chi2.sf(chi2_val, dof)
             logger.debug('%d %f %d %f %f' % (n_harm, chi2_val, dof,  chi2_sf, old_chi2_sf))
-            
+
             #Sometimes, we do ot reach the required level, but we cannot describe the pulse significantly better,
             # so we stop in any case (condition chi2_sf < old_chi2_sf)
             if chi2_sf > level or (chi2_sf < old_chi2_sf and chi2_sf > level/100.):
@@ -2059,7 +2056,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
             tmp1 = np.sum(c_e)
             tmp2 = z_star * np.sqrt(np.sum(c_v))
             logger.debug("%d %e %e %e" %(n_harm, cstat_val, tmp1, tmp2 ))
-            if  cstat_val < tmp1 + tmp2: 
+            if  cstat_val < tmp1 + tmp2:
                 # These conditions are harmful
                 # or cstat_val > old_cstat: #cstat_val > tmp1 - tmp2 and
                 logger.debug('cstat = %e (expected is %e +/- %e) ' % (cstat_val, tmp1, tmp2))
@@ -2083,7 +2080,7 @@ def get_n_harm(x, dx=None, level=0.1, n_harm_min=2, n_harm_max=-1, statistics='c
 
     return n_harm
 
-def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label='', 
+def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=False, verbose=False, label='',
                         background=None, background_error=None, statistics='cstat'):
     '''
     Computes the pulsed fraction using an FFT. It stops as soon as the pulse is described at better than level
@@ -2100,7 +2097,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     ;param statistics : the method to compute the optimal number of harmonics (chi2, cstat, archibald) de cstat, see the function get_n_harm
     :return: pulsed fraction (float)
     '''
-    
+
     from matplotlib import cm
     n = len(x)
     n_harm = get_n_harm(x, dx, level=level, n_harm_min=n_harm_min, n_harm_max=n_harm_max, statistics=statistics)
@@ -2108,7 +2105,7 @@ def fft_pulsed_fraction(x, dx, level=0.1, n_harm_min=2, n_harm_max=-1, plot=Fals
     a = np.absolute(fft) / n
     if background is not None and background_error is not None:
         a[0] = subtract_background(a[0], background,background_error)
-    
+
     pulsed_frac = np.sqrt(np.sum(a[1:n_harm] ** 2) + np.sum(a[-n_harm + 1:] ** 2)) / a[0]
     col = cm.viridis(np.linspace(0, 1,int(n_harm)+1))
     if plot:
@@ -2165,7 +2162,7 @@ def pulse_fraction_from_data_min_max(x,dx, background=None, background_error=Non
         x_max -= background[i_max]
         dx_min = np.sqrt(background_error[i_min] **2 + dx_min **2)
         dx_max = np.sqrt(background_error[i_max] **2 + dx_max **2)
-        
+
     tmp1 = (x_min + x_max)
     pulsed_frac = (x_max - x_min) / tmp1
     dpulsed_frac = 2*np.sqrt((x_max/tmp1**2)**2 * dx_max**2 + (x_min/tmp1**2)**2 * dx_min**2)
@@ -2218,14 +2215,14 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         n (int, optional): how many harmnonics. Defaults to 2.
         debug (bool, optional): If making debug plots. Defaults to False.
         margin (float, optional): option for the phase alignement, see phase_align. Defaults to 0.1.
-	trimmed_limits: when computing a trimmed standard deviation, this value (in percentage) removes both the highest and the lowest values from the simulated sample. Default is 0.0 
+	trimmed_limits: when computing a trimmed standard deviation, this value (in percentage) removes both the highest and the lowest values from the simulated sample. Default is 0.0
 
     Returns:
         two numpy arrays: uncertainties on amplitudes and phases
     """
     sim_a = []
     sim_phi = []
-    
+
     for i in range(n_simul):
         if use_poisson:
             fp = random.poisson(counts)
@@ -2242,12 +2239,12 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         y = np.array([x[i] for x in sim_phi ])
         y = align_phases(y, debug=debug, margin=margin)
         err_phi[i] = trimmed_std( (y), axis=0, limits=(trimmed_limits,trimmed_limits), relative=True)
-        
+
     return err_a, err_phi
 
 def align_phases(y, nbins=20, debug=False, distance_factor=2, margin=0.5, label=None):
     """align_phases: tries to align phases by building an histogram of phases.
-    If only one peak is found, it is considered as a phae shiter only if it is 
+    If only one peak is found, it is considered as a phae shiter only if it is
     - in 0-margin(0.1) phases higher than 0.1+margin are shifted by -1
     - in (1-margin)(0.9)-1. phases lower than 0.9-margin are shifted by +1
 
@@ -2258,17 +2255,17 @@ def align_phases(y, nbins=20, debug=False, distance_factor=2, margin=0.5, label=
         y (numpy array): the phases to be aligned (in 0.-1.0 interval)
         nbins (int, optional): number of bins of the histogram to be built. Defaults to 20.
         debug (bool, optional): if True makes debug plots. Defaults to False.
-        distance_factor (float, optional): if peaks are closer than 1/distace_factor times the maximum span, they are 
+        distance_factor (float, optional): if peaks are closer than 1/distace_factor times the maximum span, they are
                                             rejected. Defaults to 1.5.
         margin (float, optional): . Defaults to 0.1.
         label (str, optional): a label of the debug plot (e.g. the energy). Defaults to None.
 
     Returns:
         numpy array: the aligned phases
-    """    
+    """
     hist,bins = np.histogram(y, bins=nbins)
     from scipy.signal import find_peaks
-    peaks, properties = find_peaks(np.concatenate(([np.min(hist)],hist, [np.min(hist)])), 
+    peaks, properties = find_peaks(np.concatenate(([np.min(hist)],hist, [np.min(hist)])),
                           distance=nbins/distance_factor, prominence=0)
     peaks-=1
     if(debug):
@@ -2282,14 +2279,14 @@ def align_phases(y, nbins=20, debug=False, distance_factor=2, margin=0.5, label=
     out_method = logger.debug
     if debug:
         out_method = logger.info
-            
+
     out_method(label)
     out_method(hist)
     out_method(bins)
     out_method('Peaks :')
     out_method(peaks)
     out_method(properties['prominences'])
-        
+
     if (len(peaks) == 2):
         ind_division = int((peaks[0]+peaks[1])/2)
         if (peaks[0] > margin*nbins and peaks[0] < (1.-margin)*nbins ) or \
@@ -2301,7 +2298,7 @@ def align_phases(y, nbins=20, debug=False, distance_factor=2, margin=0.5, label=
                         np.fabs(bins[peaks[1]] - bins[peaks[0]]))
             out_method("%f %f", margin*nbins,(1-margin)*nbins)
             out_method("No phase shift for two peaks")
-            
+
         else:
             phase_division = bins[ind_division]
             out_method("%f %f", margin*nbins,(1-margin)*nbins)
@@ -2318,7 +2315,7 @@ def align_phases(y, nbins=20, debug=False, distance_factor=2, margin=0.5, label=
             out_method("Phase_division plus %f " % phase_division)
             out_method(np.sum(y>phase_division))
             y[y<phase_division]+=1
-            
+
     return y
 
 def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
@@ -2389,7 +2386,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     return file_name
 
 def get_cross_correlation(pp, plot=False, n_to_fit = 3):
-    """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the 
+    """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the
     correlation vector
 
     Args:
@@ -2400,7 +2397,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     Returns:
         numpy arrays: lag, correlation
     """
-    
+
     from lmfit.models import PolynomialModel, GaussianModel
     poly_mod = PolynomialModel(prefix='poly_', degree=0)
     gauss = GaussianModel(prefix='g'  + '_')
@@ -2408,7 +2405,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     n_pulse=pp.shape[1]
     if n_to_fit > n_pulse/3:
         logger.warning('The pulse has size %s and you try to use %d points' %(n_pulse, 2*n_to_fit+1))
-    
+
     correlation = []
     lag = []
     for i in range(pp.shape[0]):
@@ -2419,7 +2416,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
         corr = np.correlate(np.tile(x, 2), y) / len(x)
 
         i_max = np.argmax(corr)
-        
+
         if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
             to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit+1]
         elif i_max - n_to_fit < 0:
@@ -2429,21 +2426,21 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
             logger.debug('Last !')
             to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)+1]])
         logger.debug("Check vector %f %f " %( corr[0], corr[-1]) )
-        
+
         x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit+1, dtype=float)
-        
+
         #for aa,bb in zip(x_to_fit, to_fit):
         #    print(aa,bb)
-        
+
         pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
         mod = poly_mod
-    
+
         pars.update(gauss.make_params())
         pars['g' +  '_center'].set(value=float(i_max), min=i_max-n_to_fit, max=i_max+n_to_fit)
         pars['g' +  '_sigma'].set(value=1., min=0, max=n_to_fit)
         pars['g' +  '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2*np.max(to_fit))
         mod = mod + gauss
-        
+
         out = mod.fit(to_fit, pars, x=x_to_fit)
 
         correlation.append(np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))))
@@ -2457,7 +2454,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
             plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1],100),
                                  out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
                                  , label='X-corr fit', color='orange')
-            
+
             plt.title('correlation')
             plt.axvline(lag[-1])
             plt.axhline(correlation[-1])
@@ -2468,7 +2465,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
             plt.title('Pulse and average')
             plt.xlabel('Phase bin')
             plt.legend()
-            
+
     lag = np.array(lag) / n_pulse
 
     return lag, np.array(correlation)
@@ -2502,7 +2499,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
 
     Returns:
         numpy arrays: lags, lag_errors, correlations, correlation_errors
-    """    
+    """
 
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
@@ -2533,23 +2530,23 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         if i in debug_indexes:
             debug=True
         fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit, plot= (debug_plot & debug))
-    
-    
+
+
     for i in range(fake_lags.shape[1]):
         debug = False
         if i in debug_indexes:
             debug=True
-        fake_lags[:,i] = align_phases(fake_lags[:,i], debug=debug, label='%.1f kev' % (ee_pulsed[i]), margin=margin, 
+        fake_lags[:,i] = align_phases(fake_lags[:,i], debug=debug, label='%.1f kev' % (ee_pulsed[i]), margin=margin,
                                       distance_factor=distance_factor )
-        
-    
+
+
     lag_errors = trimmed_std( (fake_lags), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
     lag_checks = trimmed_mean(( fake_lags), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
     correlation_errors = trimmed_std(  (fake_corrs), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
-    
+
     lags[lags>0.5] -= 1.0
     lag_checks[lag_checks>0.5] -= 1.0
-    
+
     lags[lags<-0.5] += 1.0
     lag_checks[lag_checks<-0.5] += 1.0
 
@@ -2558,7 +2555,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             ff.write('ee dee lag lag_error correlation correlation_error\n')
             for ee, dee, x, y, z, t in zip(ee_pulsed, dee_pulsed, lags, lag_errors, correlations, correlation_errors):
                 ff.write('%e %e %e %e %e %e\n' % (ee, dee, x,y,z,t) )
-    
+
     if debug_plot:
         for i in range(fake_lags.shape[1]):
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6, 8))
@@ -2567,14 +2564,14 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             ax1.set_title('%.1f keV' % ee_pulsed[i])
             ax2.hist(fake_corrs[:,i], bins=int(n_simul/5))
             ax1.set_ylabel('Correlations')
-        
+
 
     if stem is not None:
         if len(ee_pulsed) != len(lags):
-            
+
             raise ValueError('You should provide energy vectors with size %d to plot, but was %d' % \
                              (len(lags), len(ee_pulsed)))
-        
+
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(4.5, 7), sharex=True, gridspec_kw={'height_ratios': [1, 1],
                                                                               'hspace': 0.0, 'right':0.99, 'left':0.2})
 
@@ -2587,7 +2584,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='',color = next(cc))
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
-    
+
         ax2.set_ylabel('Lag (phase units)')
         ax2.set_xlabel('Energy (keV)')
         fig.savefig(stem+'_lag_correlation.png' )
@@ -2622,5 +2619,54 @@ def retrieve_nh(srcname):
     nh = round(nh, 3)
     return nh
 
+# The Function
+def find_sudden_changes(
+        input_e,input_y,input_de,input_dy, p0 = 0.05,
+        second_derivative_search = False, logscale_e = False, use_ncp_prior = False, poly_detrend= False
+    ):
+    """ Find sudden changes/edges into a spectrum using Bayesian blocks (Scargle et al. 2013).
+        It is possible to use a logarithmic scaling for the energies.
 
+    Args:
+        input_e: array of energy values
+        input_y: array of y values
+        input_de: array of energy errors
+        input_dy: array of y errors
+        p0: false alarm probability
+        logscale_e: If True, the energies are first transformed into logarithmic space before the bayesian blocks search
+        use_ncp_prior: If True, ncp prior is used for normally distributed point measurements
+        poly_detrend: If True, detrenting is first conducted using a polynomial fit, before the bayesian blocks search
 
+    Returns:
+        array containing the energy values of edges
+    """
+    # pytest available
+
+    if logscale_e:
+        e = np.log10(input_e)
+        de = (1/input_e)*input_de # simple error propagation 
+    else:
+        e = input_e
+        de = input_de
+
+    if poly_detrend:
+        smoothing = interpolate.UnivariateSpline(e, input_y, w=1./input_dy, k=3)
+        y = input_y - smoothing(e)
+        dy = input_dy
+    else:
+        y = input_y
+        dy = input_dy
+
+    if use_ncp_prior:
+        # page 12, last paragraph of section 3, Scargle et al. 2013
+        changes = bayesian_blocks(e, y, sigma=dy, fitness='measures', ncp_prior = 1.32 + 0.577 *np.log10(len(y)))
+    else:
+        changes = bayesian_blocks(e, y, sigma=dy, fitness='measures', p0 = p0)
+
+    # Output
+    if logscale_e:
+        results = 10**changes
+    else:
+        results = changes
+
+    return results
