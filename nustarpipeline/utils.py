@@ -2619,7 +2619,7 @@ def retrieve_nh(srcname):
     nh = round(nh, 3)
     return nh
 
-# The Function
+
 def find_sudden_changes(
         input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False
     ):
@@ -2640,6 +2640,8 @@ def find_sudden_changes(
         array containing the energy values of edges
     """
     # pytest available
+    from astropy.stats import bayesian_blocks
+    from scipy import interpolate
 
     if logscale_e:
         e = np.log10(input_e)
