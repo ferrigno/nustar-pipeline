@@ -1313,7 +1313,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                               forced_gaussian_amplitudes = [],
                               forced_gaussian_sigmas = [],
                               y_lim=[0,1], 
-                              noFe=False, threshold_p_value=5e-2,ax1=None, ax2=None, **kwargs):
+                              noFe=False, custom_center = None, custom_sigma = None, threshold_p_value=5e-2,ax1=None, ax2=None, **kwargs):
     """This function implements performs a fit of the pulsed fraction spectrum.
     It first interpolates the pulsed fraction with a spline to find extremes of the function.
     Then it performs a fit with a polynomial plus gaussians.
@@ -1351,7 +1351,12 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         forced_gaussian_sigmas (list, optional): you can force the initial sigmas with this parameter, if the length of the list 
                                                  is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
         y_lim : limits for the plotting. Defaults to [0,1]
-        noFe : exclude the 6.4 keV Gaussian feature, defaults to False
+        noFe (False, True, 'custom'):
+            defaults = False: Considers Gaussian feature with standard values for Iron line
+                                E = 6.5 p/m 1, sigma = 0.2 (rangin from 0.0 to 2.0)
+            True: exclude the 6.4 keV Gaussian feature
+            'custom': A customized value for the Fe line can be added
+                    (custom_center = [[value, min,max]], custom_center = [[value, min,max]]
         threshold_p_value : defaults to 1e-4 it is the threshold p-value above which the polynomial degree is acceptable
     Returns:
         a dictionary of results
@@ -1403,18 +1408,27 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     if np.sum(ind_range1) <= 0:
         make_double_fit = False
 
-    if noFe:
-        center=[]
-        sigma =[]
-        amplitude=[]
-        n_gauss=0 
+    if noFe == 'custom':
+        if custom_center is None or custom_sigma is None:
+            raise ValueError('If you customize the Iron line, add custom_center = [[value,min,max]] and '
+                             'custom_sigma = [[value,min,max]] as arguments for the function')
+        else:
+            center = custom_center
+            sigma = custom_sigma
+            amplitude = [[0., -1., 1.]]
+            n_gauss = 1
+    elif noFe is True:
+        center = []
+        sigma = []
+        amplitude = []
+        n_gauss = 0
     else:
-        center=[[6.5, 5.5, 7.5]]
-        sigma=[[0.2,0.0,2.0]]
-        amplitude=[[0.,-1.,1.]]
-        n_gauss=1
+        center = [[6.5, 5.5, 7.5]]
+        sigma = [[0.2, 0.0, 2.0]]
+        amplitude = [[0., -1., 1.]]
+        n_gauss = 1
 
-    
+
     e_turn = 0
     
     #We start building the outputdictionary
