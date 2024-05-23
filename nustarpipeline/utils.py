@@ -1183,6 +1183,113 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True
     return np.array(As), np.array(dAs), np.array(phi0), np.array(dphases), \
             np.array(A2s), np.array(dA2s), np.array(phi0_2), np.array(dphases2)
 
+
+
+def get_three_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True,
+               margin=0.5, debug=True, distance_factor=2, output_figure_file=None,
+               output_file=None, read=False):
+
+    if output_file is not None and read is True:
+        if os.path.isfile(output_file):
+            ee_pulsed, dee_pulsed, \
+            As, dAs, phases, dphases, \
+            A2s, dA2s, phases2, dphases2, \
+            A3s, dA3s, phases3, dphases3 =  np.loadtxt(output_file, unpack=True, skiprows=1)
+            return As, dAs, phases, dphases, A2s, dA2s, phases2, dphases2, A3s, dA3s, phases3, dphases3
+        else:
+            logger.warning(f'{output_file} is not a file, recomputing phases')
+
+
+    phases=[]
+    dphases=[]
+    phases2=[]
+    dphases2=[]
+    phases3=[]
+    dphases3=[]
+
+    As =[]
+    dAs = []
+    A2s = []
+    dA2s = []
+    A3s=[]
+    dA3s = []
+
+    for i in ind_selected:
+        y=pp[i,:]
+        dy=dpp[i,:]
+        A,phi = get_fourier_coeff(y)
+        dA, dphi = get_fourier_coeff_error(y, dy)
+        phases.append(phi[0])
+        dphases.append(dphi[0])
+        phases2.append(phi[1])
+        dphases2.append(dphi[1])
+        phases3.append(phi[2])
+        dphases3.append(dphi[2])
+        As.append(A[0])
+        dAs.append(dA[0])
+        A2s.append(A[1])
+        dA2s.append(dA[1])
+        A3s.append(A[2])
+        dA3s.append(dA[2])
+
+
+    phi0=align_phases(np.array(phases),margin=margin, debug=debug, distance_factor=distance_factor)
+    phi0_2=align_phases(np.array(phases2),margin=margin, debug=debug, distance_factor=distance_factor)
+    phi0_3=align_phases(np.array(phases3),margin=margin, debug=debug, distance_factor=distance_factor)
+
+
+    if output_file is not None:
+        with open(output_file, 'w') as out:
+            out.write('e de A1 dA1 phi1 pdhi1 A2 dA2 phi2 dphi2 A3 dA3 phi3 dphi3 \n')
+            for j,i in enumerate(ind_selected):
+                out.write( '%e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
+                                                    As[j], dAs[j], phi0[j], dphases[j],
+                                                    A2s[j], dA2s[j], phi0_2[j], dphases2[j],
+                                                    A3s[j], dA3s[j], phi0_3[j], dphases3[j]))
+
+
+
+
+    if plot and ee_pulsed is not None and dee_pulsed is not None:
+        color = iter(plt.cm.viridis(np.linspace(0, 1, 9)))
+        fig,ax = plt.subplots(3,2, sharex=True,figsize=(8,8))
+        ax[0][0].errorbar(ee_pulsed[ind_selected], phi0, xerr=dee_pulsed[ind_selected],
+                        yerr=dphases, linestyle='', marker='.',color=next(color))
+        ax[0][0].set_ylabel('$\phi_1$')
+        ax[1][0].errorbar(ee_pulsed[ind_selected], As, xerr=dee_pulsed[ind_selected],
+                        yerr=dAs, linestyle='', marker='.',color=next(color))
+        ax[1][0].set_ylabel('$A_1$')
+        ax[0][1].errorbar(ee_pulsed[ind_selected], phi0_2, xerr=dee_pulsed[ind_selected],
+                        yerr=dphases2, linestyle='', marker='.',color=next(color))
+        ax[0][1].set_ylabel('$\phi_2$')
+        ax[1][1].errorbar(ee_pulsed[ind_selected], A2s, xerr=dee_pulsed[ind_selected],
+                        yerr=dA2s, linestyle='', marker='.',color=next(color))
+        ax[1][1].set_ylabel('$A_2$')
+        ax[0][2].errorbar(ee_pulsed[ind_selected], phi0_3, xerr=dee_pulsed[ind_selected],
+                        yerr=dphases3, linestyle='', marker='.',color=next(color))]
+        ax[0][2].set_ylabel('$\phi_3$')
+        ax[1][2].errorbar(ee_pulsed[ind_selected], A3s, xerr=dee_pulsed[ind_selected],
+                        yerr=dA3s, linestyle='', marker='.',color=next(color))
+        ax[1][2].set_ylabel('$A_3$')
+        #fig.tight_layout()
+        plt.subplots_adjust(left=None, bottom=None, right=None, top=None, wspace=0.4, hspace=None)
+        for aa in ax[1][:]:
+            aa.set_xlabel('Energy [keV]')
+            aa.set_xscale('log')
+        if output_figure_file is not None:
+            plt.savefig(output_figure_file)
+
+
+    return np.array(As), np.array(dAs), np.array(phi0), np.array(dphases), \
+            np.array(A2s), np.array(dA2s), np.array(phi0_2), np.array(dphases2), \
+             np.array(A3s), np.array(dA3s), np.array(phi0_3), np.array(dphases3)
+
+
+
+
+
+
+
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms', output_file=None, read_pf=False,
                         pp_back=None, dpp_back=None, n_harms=1, verbose=False, level=5e-2,
                         use_poisson=True, statistics='cstat', plot=False, **kwargs):
