@@ -1104,7 +1104,7 @@ def subtract_background(a0, background, background_error):
 
 def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plot=True,
                margin=0.5, debug=True, distance_factor=2, output_figure_file=None,
-               output_file=None, read=False):
+               output_file=None, read=False, **kwargs):
 
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
@@ -1217,8 +1217,8 @@ def get_three_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plo
     for i in ind_selected:
         y=pp[i,:]
         dy=dpp[i,:]
-        A,phi = get_fourier_coeff(y)
-        dA, dphi = get_fourier_coeff_error(y, dy)
+        A,phi = get_fourier_coeff(y, n=3)
+        dA, dphi = get_fourier_coeff_error(y, dy,n=3)
         phases.append(phi[0])
         dphases.append(dphi[0])
         phases2.append(phi[1])
@@ -1242,7 +1242,7 @@ def get_three_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plo
         with open(output_file, 'w') as out:
             out.write('e de A1 dA1 phi1 pdhi1 A2 dA2 phi2 dphi2 A3 dA3 phi3 dphi3 \n')
             for j,i in enumerate(ind_selected):
-                out.write( '%e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
+                out.write( '%e %e %e %e %e %e %e %e %e %e %e %e %e %e\n' %( ee_pulsed[i], dee_pulsed[i],
                                                     As[j], dAs[j], phi0[j], dphases[j],
                                                     A2s[j], dA2s[j], phi0_2[j], dphases2[j],
                                                     A3s[j], dA3s[j], phi0_3[j], dphases3[j]))
@@ -1265,12 +1265,12 @@ def get_three_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None, plo
         ax[1][1].errorbar(ee_pulsed[ind_selected], A2s, xerr=dee_pulsed[ind_selected],
                         yerr=dA2s, linestyle='', marker='.',color=next(color))
         ax[1][1].set_ylabel('$A_2$')
-        ax[0][2].errorbar(ee_pulsed[ind_selected], phi0_3, xerr=dee_pulsed[ind_selected],
-                        yerr=dphases3, linestyle='', marker='.',color=next(color))]
-        ax[0][2].set_ylabel('$\phi_3$')
-        ax[1][2].errorbar(ee_pulsed[ind_selected], A3s, xerr=dee_pulsed[ind_selected],
+        ax[2][0].errorbar(ee_pulsed[ind_selected], phi0_3, xerr=dee_pulsed[ind_selected],
+                        yerr=dphases3, linestyle='', marker='.',color=next(color))
+        ax[2][0].set_ylabel('$\phi_3$')
+        ax[2][1].errorbar(ee_pulsed[ind_selected], A3s, xerr=dee_pulsed[ind_selected],
                         yerr=dA3s, linestyle='', marker='.',color=next(color))
-        ax[1][2].set_ylabel('$A_3$')
+        ax[2][1].set_ylabel('$A_3$')
         #fig.tight_layout()
         plt.subplots_adjust(left=None, bottom=None, right=None, top=None, wspace=0.4, hspace=None)
         for aa in ax[1][:]:
@@ -2778,6 +2778,7 @@ def find_sudden_changes(
 
     if poly_detrend:
         smoothing = interpolate.UnivariateSpline(e, input_y, w=1./input_dy, k=3)
+        #smoothing = interpolate.UnivariateSpline(e, input_y, k=3) #added by Elena to understand the function
         y = input_y - smoothing(e)
         dy = input_dy
     else:
