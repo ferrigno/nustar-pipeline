@@ -2690,3 +2690,97 @@ def find_sudden_changes(
         results = changes
 
     return results
+
+
+def align_using_ssd(a_in, b_in, smoothing=False, n_to_fit=3):
+
+    """Takes two arrays - signals - pulse profiles and aligns them by finding the minimum of the sum of squared differences (SSD).
+       It slides the second array `b` over the first array `a`, computes the SSD at each shift, and fits a Gaussian to the SSD
+       values around the minimum to refine the best shift.
+
+       The new t_ref would be: tref = tref - period*phi
+
+    Args:
+        a (numpy array): The reference array on which the second array will be aligned.
+        b (numpy array): The second array that is being aligned to the first array.
+        smoothing (bool, optional): If True, applies spline smoothing to both arrays before alignment.
+        n_to_fit (int, optional): The number of points on either side of the minimum SSD to use for fitting the Gaussian.
+
+    Returns:
+        phbins (float) [-0.5,+0.5]: The phase bin shift based on the best shift and the phase bin spacing.
+    """
+
+    from lmfit.models import GaussianModel, PolynomialModel
+    from scipy import interpolate
+
+    phase = np.linspace(0,1,len(a_in))
+    phase_bin_spacing = phase[1] - phase[0]
+
+    # Defining a and b depending whether if smoothing or not
+    if smoothing:
+        a_smoothed = interpolate.UnivariateSpline(phase, a_in, s=0.05, k=3)
+        b_smoothed = interpolate.UnivariateSpline(phase, b_in, s=0.05, k=3)
+        a = a_smoothed(phase)
+        b = b_smoothed(phase)
+    else:
+        a = a_in
+        b = b_in
+
+    shifts = np.arange(-len(a) + 1, len(a))  # all possible shifts (left and right)
+    ssd_values = []
+
+    # For each shift, calculate ssd
+    for shift in shifts:
+        if shift < 0:  # Shift left
+            b_shifted = np.pad(b[-shift:], (0, -shift), mode='constant')
+        elif shift > 0:  # Shift right
+            b_shifted = np.pad(b[:-shift], (shift, 0), mode='constant')
+        else:  # No shift
+            b_shifted = b
+
+        # Calculate ssd
+        ssd = np.sum((a - b_shifted) ** 2)
+        ssd_values.append(ssd)
+
+    # Find shift with minimum SSD
+    i_min = np.argmin(ssd_values)
+
+    # in case the i_min is near the bounds
+    if i_min - n_to_fit >= 0 and i_min + n_to_fit + 1 <= len(shifts):
+        to_fit = ssd_values[i_min - n_to_fit:i_min + n_to_fit + 1]
+        x_to_fit = shifts[i_min - n_to_fit:i_min + n_to_fit + 1]
+    elif i_min - n_to_fit < 0:
+        to_fit = np.concatenate([ssd_values[i_min-n_to_fit-1:], ssd_values[:i_min + n_to_fit + 1]])
+        x_to_fit = np.concatenate([shifts[i_min-n_to_fit-1:], shifts[:i_min + n_to_fit + 1]])
+    else:
+        to_fit = np.concatenate([ssd_values[i_min-n_to_fit:], ssd_values[:i_min + n_to_fit - len(shifts) + 1]])
+        x_to_fit = np.concatenate([shifts[i_min - n_to_fit:], shifts[:i_min + n_to_fit - len(shifts) + 1]])
+
+    # poly
+    poly_mod = PolynomialModel(degree=0)
+    pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
+    mod = poly_mod
+
+    # gauss
+    gauss_mod = GaussianModel()
+    pars.update(gauss_mod.make_params())
+
+    pars['center'].set(value=shifts[i_min], min=x_to_fit[0], max=x_to_fit[-1])
+    pars['sigma'].set(value=1, min=0, max=shifts[n_to_fit]-shifts[0])
+    pars['amplitude'].set(value=-np.max(to_fit), min=-np.inf)
+
+    # gauss + poly
+    mod = mod + gauss_mod
+
+    fit_result = mod.fit(to_fit, pars, x=x_to_fit)
+
+    # best shift from fit
+    best_shift = fit_result.params['center'].value
+
+    #  phase bin shift
+    phbins = round(best_shift * phase_bin_spacing,2)
+    if phbins > 0.5:
+        phbins = phbins - 1
+
+    # return x_to_fit, fit_result.best_fit, best_shift, ssd_values[i_min], ssd_values, phbins, shifts
+    return phbins
