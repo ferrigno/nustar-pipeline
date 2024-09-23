@@ -644,9 +644,9 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
 
     if Emin is not None and Emax is not None:
         if boundaries:
-            indexes = np.where((Emin <= ee) & (ee <= Emax))
+            indexes = np.where(( ee >= Emin) & (ee <= Emax))
         else:
-            indexes = np.where((Emin < ee) & (ee < Emax))
+            indexes = np.where((ee > Emin) & (ee < Emax))
     elif Emin is None:
         if boundaries:
             indexes = np.where(ee <= Emax)
