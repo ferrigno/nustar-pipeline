@@ -2437,13 +2437,11 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
 
     for i in range(pp.shape[0]):
         if method is None:
-            print('method is None')
             x = normalize(pp[i])
             y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
             y = normalize(y)
             corr = np.correlate(np.tile(x, 2), y) / len(x)
         elif method == 'Erange':
-            print(method)
             if Enrange is None:
                 raise ValueError("Enrange must be provided when using method 'Erange'")
 
@@ -2456,7 +2454,6 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
             y = normalize(pp_ref)
             corr = np.correlate(np.tile(x, 2), y) / len(x)
         elif method == 'moving':
-            print(method)
             new = pp[i, :]
             x = normalize(new)
             if i == 0:
