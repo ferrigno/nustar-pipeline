@@ -2622,13 +2622,13 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         debug = False
         if i in debug_indexes:
             debug = True
-        fake_lags[:, i] = utils.align_phases(fake_lags[:, i], debug=debug, label='%.1f kev' % (ee_pulsed[i]),
+        fake_lags[:, i] = align_phases(fake_lags[:, i], debug=debug, label='%.1f kev' % (ee_pulsed[i]),
                                              margin=margin,
                                              distance_factor=distance_factor)
 
-    lag_errors = utils.trimmed_std((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
-    lag_checks = utils.trimmed_mean((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
-    correlation_errors = utils.trimmed_std((fake_corrs), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
+    lag_errors = trimmed_std((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
+    lag_checks = trimmed_mean((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
+    correlation_errors = trimmed_std((fake_corrs), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
 
     lags[lags > 0.5] -= 1.0
     lag_checks[lag_checks > 0.5] -= 1.0
