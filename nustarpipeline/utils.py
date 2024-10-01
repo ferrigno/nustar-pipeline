@@ -6,7 +6,8 @@ import matplotlib.pyplot as plt
 import os
 import shutil
 import re
-from scipy.stats.mstats import trimmed_mean, trimmed_std
+from scipy.stats.mstats import trimmed_std
+from subprocess import Popen, PIPE, STDOUT
 
 from .data_manipulation import *
 from .plotting import *
@@ -19,24 +20,20 @@ from .plotting import *
 #[%(asctime)s] {%(filename)s:%(lineno)d}
 
 logger = logging.getLogger('')
+shell_cmd = 'timingsuite <timing_cmd.txt'
 
-from subprocess import Popen, PIPE, STDOUT
 
 def log_subprocess_output(pipe):
-    for line in iter(pipe.readline, b''): # b'\n'-separated lines
+    for line in iter(pipe.readline, b''):  # b'\n'-separated lines
         logging.info(line.decode()[0:-1])
 
-#original
-#shell_cmd = os.environ['HOME'] + '/Soft/timingsuite/dist/Debug/GNU-MacOSX/timingsuite <timing_cmd.txt'
-
-
-shell_cmd = 'timingsuite <timing_cmd.txt'
 
 def run(cmd=shell_cmd):
     logger.info("------------------------------------------------------------------------------------------------\n")
     logger.info("**** running %s ****\n" % cmd)
-    #out=subprocess.call(cmd, stdout=logger, stderr=logger, shell=True)
-    process = Popen('export DYLD_LIBRARY_PATH=$HEADAS/lib;'+cmd, stdout=PIPE, stderr=STDOUT, shell=True)
+    
+    process = Popen('export DYLD_LIBRARY_PATH=$HEADAS/lib;'+cmd, stdout=PIPE, 
+                    stderr=STDOUT, shell=True)
     with process.stdout:
         log_subprocess_output(process.stdout)
     out = process.wait()  # 0 means success
@@ -46,6 +43,7 @@ def run(cmd=shell_cmd):
     logger.info("Command '%s' finished with exit value %d" % (cmd, out))
 
     return out
+
 
 def get_obsids(src):
     from astroquery.heasarc import Heasarc
@@ -63,14 +61,16 @@ def get_obsids(src):
     logger.info("************************************")
 
     try:
-        data = ascii.read(table_body_clean, format='fixed_width_no_header', delimiter=' ')
+        data = ascii.read(table_body_clean, format='fixed_width_no_header', 
+                          delimiter=' ')
         logger.info(data['col5'])
         output = [str(x) for x in data['col5'].data]
-    except:
-        logger.warning('No OBSIDS')
-        output =[]
+    except Exception as ee:
+        logger.warning('No OBSIDS ' + ee)
+        output = []
 
     return output
+
 
 def make_basic_fit():
     ff = open('files-auto.xcm', 'w')
@@ -100,12 +100,13 @@ def make_basic_fit():
     ff.write('setpl ene\ncpd /XW\npl ld del\n')
     ff.close()
 
-    #logger.debug(xspec_commands)
+    # logger.debug(xspec_commands)
     status = run('xspec - files-auto.xcm')
     from IPython.display import Image
     from IPython.display import display
     _ = display(Image(filename='basic-plot.gif_2', format="gif"))
     return status
+
 
 def plot_periodogram():
     with open('ef_pipe_periodogram_f.qdp') as ff:
@@ -122,7 +123,6 @@ def plot_periodogram():
             ff.write(ll)
         ff.write('\n')
 
-
     run("qdp tmp.qdp")
     from IPython.display import Image
     from IPython.display import display
@@ -130,7 +130,7 @@ def plot_periodogram():
     return
 
 
-efold_cmd='''14
+efold_cmd = '''14
 1
 list_evt.txt
 %f
@@ -145,7 +145,7 @@ n
 0
 '''
 
-efold_orbit_cmd='''14
+efold_orbit_cmd = '''14
 1
 list_evt.txt
 %f
@@ -160,6 +160,7 @@ y
 1
 0
 '''
+
 
 def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A',orbitfile=None,
                         actual_search=True):
@@ -205,7 +206,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
 
     return x[2]
 
-ls_command='''13
+ls_command = '''13
 %s
 %s
 %s
@@ -240,9 +241,9 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
     # from astropy.timeseries import LombScargle
     # max_freq = 0.5/lc_unbinned._timedel_
     # min_freq = max(1e-4,1./(lc_unbinned._tstop_ - lc_unbinned._tstart_ ))
-    #frequencies = np.arange(min_freq, max_freq, min_freq)
-    #power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).power(frequencies)
-    #frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
+    # frequencies = np.arange(min_freq, max_freq, min_freq)
+    # power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).power(frequencies)
+    # frequencies, power = LombScargle(lc_unbinned._times_, lc_unbinned._rates_).autopower(nyquist_factor=nyquist_factor)
 
     if orbitfile is None:
         binary_flag = 'n'
@@ -256,8 +257,7 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
 
     run()
 
-    frequencies, power =np.loadtxt('lc_ls_auto.qdp', unpack=True, skiprows=6)
-
+    frequencies, power = np.loadtxt('lc_ls_auto.qdp', unpack=True, skiprows=6)
 
     mask = (frequencies >= min_frequency) & (frequencies <= max_frequency)
     if np.sum(mask) == 0:
@@ -278,7 +278,7 @@ def get_nu_search_limits(filename, freq_search_interval=0.2, plot_filename=None,
 
     return nu_start, nu_stop
 
-enphase_cmd='''17
+enphase_cmd = '''17
 list_evt.txt
 none
 %s
@@ -298,7 +298,7 @@ n
 1000000000
 '''
 
-enphase_cmd_binfile='''17
+enphase_cmd_binfile = '''17
 list_evt.txt
 none
 %s
@@ -317,7 +317,7 @@ y
 1000000000
 '''
 
-enphase_cmd_orbit='''17
+enphase_cmd_orbit = '''17
 list_evt.txt
 none
 %s
@@ -338,7 +338,7 @@ n
 1000000000
 '''
 
-enphase_cmd_orbit_binfile='''17
+enphase_cmd_orbit_binfile = '''17
 list_evt.txt
 none
 %s
@@ -359,7 +359,7 @@ y
 '''
 
 
-xselect_gti_filter='''dummy
+xselect_gti_filter = '''dummy
 
 read eve %s
 ./
@@ -374,6 +374,7 @@ quit
 no
 
 '''
+
 
 def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile=None, nudot=0, t_ref=0, user_gti=None,
                  nudodot=0):
@@ -399,7 +400,9 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
             with open('list_evt.txt', 'w') as ff:
                 if user_gti is not None:
                     with open('gti_select_cmd.txt', 'w') as f2:
-                        f2.write(xselect_gti_filter %('%s%s.evt' % (tt, unit), user_gti, '%s%s_filtered.evt' % (tt, unit) ))
+                        f2.write(xselect_gti_filter % ('%s%s.evt' % (tt, unit), 
+                                                       user_gti, 
+                                                       '%s%s_filtered.evt' % (tt, unit)))
                     run('rm -f %s%s_filtered.evt' % (tt, unit))
                     run('xselect < gti_select_cmd.txt')
                     ff.write('%s%s_filtered.evt' % (tt, unit) )
@@ -408,9 +411,9 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
 
             if orbitfile is None:
                 with open('timing_cmd.txt', 'w') as ff:
-                    if type(en_step) == float:
-                        ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit),
-                                         n_bins, t_ref, freq, nudot, nudodot, en_step, min_en, max_en) )
+                    if type(en_step) is float:
+                        ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit), 
+                                                n_bins, t_ref, freq, nudot, nudodot, en_step, min_en, max_en) )
                     else:
                         if not os.path.isfile(en_step):
                             raise FileExistsError('File %s does not exist' % en_step)
@@ -421,7 +424,7 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, orbitfile
                     raise FileExistsError('File %s does not exist' % orbitfile)
 
                 with open('timing_cmd.txt', 'w') as ff:
-                    if type(en_step) == float:
+                    if type(en_step) is float:
                         ff.write(enphase_cmd_orbit % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
                                      n_bins, t_ref, freq, nudot, nudotdot, en_step, min_en, max_en) )
                     else:
@@ -461,7 +464,6 @@ def pad_matrices_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max, pp2, dpp2
     if len(x1_min) > len(x2_min):
         new_x2_min, new_x2_max, new_pp2, new_dpp2 = pad_matrix_with_zeros(x2_min, x2_max, pp2, dpp2, x1_min, x1_max)
         return x1_min, x1_max, pp1, dpp1, new_x2_min, new_x2_max, new_pp2, new_dpp2
-
 
 
 def pad_matrix_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max):
@@ -2579,40 +2581,40 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
 
     i_max = np.argmax(corr)
 
-        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x):
-            to_fit = corr[i_max - n_to_fit:i_max + n_to_fit + 1]
-        elif i_max - n_to_fit < 0:
-            logger.debug('First')
-            to_fit = np.concatenate([corr[i_max - n_to_fit - 1:-1], corr[0:i_max + n_to_fit + 1]])
-        else:
-            logger.debug('Last !')
-            to_fit = np.concatenate([corr[i_max - n_to_fit:], corr[1:i_max + n_to_fit - len(x) + 1]])
-        logger.debug("Check vector %f %f " % (corr[0], corr[-1]))
+    if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x):
+        to_fit = corr[i_max - n_to_fit:i_max + n_to_fit + 1]
+    elif i_max - n_to_fit < 0:
+        logger.debug('First')
+        to_fit = np.concatenate([corr[i_max - n_to_fit - 1:-1], corr[0:i_max + n_to_fit + 1]])
+    else:
+        logger.debug('Last !')
+        to_fit = np.concatenate([corr[i_max - n_to_fit:], corr[1:i_max + n_to_fit - len(x) + 1]])
+    logger.debug("Check vector %f %f " % (corr[0], corr[-1]))
 
-        x_to_fit = np.arange(i_max - n_to_fit, i_max + n_to_fit + 1, dtype=float)
+    x_to_fit = np.arange(i_max - n_to_fit, i_max + n_to_fit + 1, dtype=float)
 
     pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
     mod = poly_mod
 
-        pars.update(gauss.make_params())
-        pars['g' + '_center'].set(value=float(i_max), min=i_max - n_to_fit, max=i_max + n_to_fit)
-        pars['g' + '_sigma'].set(value=1., min=0, max=n_to_fit)
-        pars['g' + '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2 * np.max(to_fit))
-        mod = mod + gauss
+    pars.update(gauss.make_params())
+    pars['g' + '_center'].set(value=float(i_max), min=i_max - n_to_fit, max=i_max + n_to_fit)
+    pars['g' + '_sigma'].set(value=1., min=0, max=n_to_fit)
+    pars['g' + '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2 * np.max(to_fit))
+    mod = mod + gauss
 
     out = mod.fit(to_fit, pars, x=x_to_fit)
 
-        correlation.append(np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))))
-        lag.append(out.best_values['g' + '_center'])
+    correlation.append(np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))))
+    lag.append(out.best_values['g' + '_center'])
 
-        if plot:
-            import matplotlib.pyplot as plt
-            plt.figure(figsize=(6, 6 * (5 ** .5 - 1) / 2.))
-            plt.subplot(1, 2, 1)
-            plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
-            plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1], 100),
-                     out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
-                     , label='X-corr fit', color='orange')
+    if plot:
+        import matplotlib.pyplot as plt
+        plt.figure(figsize=(6, 6 * (5 ** .5 - 1) / 2.))
+        plt.subplot(1, 2, 1)
+        plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
+        plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1], 100),
+                             out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100)), 
+                             label='X-corr fit', color='orange')
 
         plt.title('correlation')
         plt.axvline(lag_res)
@@ -2631,7 +2633,7 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
 
 def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the
-    correlation vector
+        correlation vector
 
     Args:
         pp (numpy array): the pulse profile from the energy or the time-phase matrix
