@@ -2712,7 +2712,7 @@ def retrieve_nh(srcname):
 
 
 def find_sudden_changes(
-        input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False
+        input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False, degree = 2
     ):
     """ Find sudden changes/edges into a spectrum using Bayesian blocks (Scargle et al. 2013).
         It is possible to use a logarithmic scaling for the energies.
@@ -2726,6 +2726,7 @@ def find_sudden_changes(
         logscale_e: If True, the energies are first transformed into logarithmic space before the bayesian blocks search
         use_ncp_prior: If True, ncp prior is used for normally distributed point measurements
         poly_detrend: If True, detrenting is first conducted using a polynomial fit, before the bayesian blocks search
+        k = coefficient for smoothing function
 
     Returns:
         array containing the energy values of edges
@@ -2742,7 +2743,7 @@ def find_sudden_changes(
         de = input_de
 
     if poly_detrend:
-        smoothing = interpolate.UnivariateSpline(e, input_y, w=1./input_dy, k=3)
+        smoothing = interpolate.UnivariateSpline(e, input_y, w=1./input_dy, k=degree)
         y = input_y - smoothing(e)
         dy = input_dy
     else:
