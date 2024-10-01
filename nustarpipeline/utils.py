@@ -2404,6 +2404,81 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
             logger.info('%s %s' % (kk , orbit[kk]))
     return file_name
 
+def compute_correlation_lag(x, y, plot=False, n_to_fit = 3):
+    """compute lag and correlation between two vectors by fitting a gaussian to the maximum peak
+
+    Args:
+        x (array): reference vector
+        y (array): input vector
+        plot (bool, optional): if Tru make debug plots. Defaults to False.
+        n_to_fit (int, optional): number of points to prfor fit. Defaults to 3.
+
+    Returns:
+        _type_: _description_
+    """    
+
+    from lmfit.models import PolynomialModel, GaussianModel
+    poly_mod = PolynomialModel(prefix='poly_', degree=0)
+    gauss = GaussianModel(prefix='g'  + '_')
+
+
+    corr = np.correlate(np.tile(x, 2), y) / len(x)
+
+    i_max = np.argmax(corr)
+
+    if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
+        to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit+1]
+    elif i_max - n_to_fit < 0:
+        logger.debug('First')
+        to_fit = np.concatenate([corr[i_max-n_to_fit-1:-1], corr[0:i_max+n_to_fit+1]])
+    else:
+        logger.debug('Last !')
+        to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)+1]])
+    logger.debug("Check vector %f %f " %( corr[0], corr[-1]) )
+
+    x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit+1, dtype=float)
+
+    #for aa,bb in zip(x_to_fit, to_fit):
+    #    print(aa,bb)
+
+    pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
+    mod = poly_mod
+
+    pars.update(gauss.make_params())
+    pars['g' +  '_center'].set(value=float(i_max), min=i_max-n_to_fit, max=i_max+n_to_fit)
+    pars['g' +  '_sigma'].set(value=1., min=0, max=n_to_fit)
+    pars['g' +  '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2*np.max(to_fit))
+    mod = mod + gauss
+
+    out = mod.fit(to_fit, pars, x=x_to_fit)
+
+    corr_res = np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100)))
+    lag_res = out.best_values['g' +  '_center']
+
+    if plot:
+        import matplotlib.pyplot as plt
+        plt.figure(figsize=(6, 6*(5**.5 - 1)/2.))
+        plt.subplot(1, 2, 1)
+        plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
+        plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1],100),
+                                out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
+                                , label='X-corr fit', color='orange')
+
+        plt.title('correlation')
+        plt.axvline(lag_res)
+        plt.axhline(corr_res)
+        plt.xlabel('Phase bin')
+        plt.subplot(1, 2, 2)
+        plt.plot(x, label='Pulse', color='blue')
+        plt.plot(y, linestyle='--', label='Average', color='orange')
+        plt.title('Pulse and average')
+        plt.xlabel('Phase bin')
+        plt.legend()
+
+    return corr_res, lag_res
+
+
+
 def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the
     correlation vector
@@ -2417,9 +2492,6 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
         numpy arrays: lag, correlation
     """
 
-    from lmfit.models import PolynomialModel, GaussianModel
-    poly_mod = PolynomialModel(prefix='poly_', degree=0)
-    gauss = GaussianModel(prefix='g'  + '_')
 
     n_pulse=pp.shape[1]
     if n_to_fit > n_pulse/3:
@@ -2432,58 +2504,10 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
         x = (pp[i, :] - np.mean(pp[i, :])) / np.std(pp[i, :])
         y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
         y = (y - np.mean(y)) / np.std(y)
-        corr = np.correlate(np.tile(x, 2), y) / len(x)
+        single_corr, single_lag = compute_correlation_lag(x, y, plot=plot, n_to_fit = n_to_fit)
 
-        i_max = np.argmax(corr)
-
-        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
-            to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit+1]
-        elif i_max - n_to_fit < 0:
-            logger.debug('First')
-            to_fit = np.concatenate([corr[i_max-n_to_fit-1:-1], corr[0:i_max+n_to_fit+1]])
-        else:
-            logger.debug('Last !')
-            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)+1]])
-        logger.debug("Check vector %f %f " %( corr[0], corr[-1]) )
-
-        x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit+1, dtype=float)
-
-        #for aa,bb in zip(x_to_fit, to_fit):
-        #    print(aa,bb)
-
-        pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
-        mod = poly_mod
-
-        pars.update(gauss.make_params())
-        pars['g' +  '_center'].set(value=float(i_max), min=i_max-n_to_fit, max=i_max+n_to_fit)
-        pars['g' +  '_sigma'].set(value=1., min=0, max=n_to_fit)
-        pars['g' +  '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2*np.max(to_fit))
-        mod = mod + gauss
-
-        out = mod.fit(to_fit, pars, x=x_to_fit)
-
-        correlation.append(np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))))
-        lag.append(out.best_values['g' +  '_center'])
-
-        if plot:
-            import matplotlib.pyplot as plt
-            plt.figure(figsize=(6, 6*(5**.5 - 1)/2.))
-            plt.subplot(1, 2, 1)
-            plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
-            plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1],100),
-                                 out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
-                                 , label='X-corr fit', color='orange')
-
-            plt.title('correlation')
-            plt.axvline(lag[-1])
-            plt.axhline(correlation[-1])
-            plt.xlabel('Phase bin')
-            plt.subplot(1, 2, 2)
-            plt.plot(x, label='Pulse', color='blue')
-            plt.plot(y, linestyle='--', label='Average', color='orange')
-            plt.title('Pulse and average')
-            plt.xlabel('Phase bin')
-            plt.legend()
+        correlation.append(single_corr)
+        lag.append(single_lag)
 
     lag = np.array(lag) / n_pulse
 
