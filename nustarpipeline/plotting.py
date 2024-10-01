@@ -193,7 +193,7 @@ def plot_matrix_as_lines(t, pp, dpp,
         sample = 10**np.linspace(np.log10(t[0]),np.log10(t[-1]), n_lines)
         ind = np.abs(np.subtract.outer(t, sample)).argmin(0)
     else:
-        ind = np.linspace(1,pt.shape[0], n_lines, dtype=int)
+        ind = np.linspace(1,pt.shape[0]-1, n_lines, dtype=int)
 
     i=0
     for i in ind:
