@@ -703,6 +703,8 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
     if stem != '':
         fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}.pdf')
 
+    return summed_p, summed_dp
+
 
 
 def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem='tot_profiles'):
