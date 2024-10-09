@@ -2503,7 +2503,7 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
             x = normalize(pp[i])
             emin = Enrange[0]
             emax = Enrange[1]
-            pp_ref = partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
+            pp_ref = plotting.partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
             y = normalize(pp_ref)
             corr = np.correlate(np.tile(x, 2), y) / len(x)
         elif method == 'moving':
@@ -2904,7 +2904,7 @@ def align_using_ssd(a_in, b_in, smoothing=False, n_to_fit=3):
     best_shift = fit_result.params['center'].value
 
     #  phase bin shift
-    phbins = round(best_shift * phase_bin_spacing,3)
+    phbins = round(best_shift * phase_bin_spacing,2)
     if phbins > 0.5:
         phbins = phbins - 1
 
