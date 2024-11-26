@@ -2459,7 +2459,7 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     return file_name
 
 
-def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, method=None, Enrange=None):
+def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, method=None, Enrange=None, window = None):
     """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the
     correlation vector
     Args:
@@ -2469,6 +2469,7 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
         method (string, optionel): default is None.
                                     if method == 'moving': you correlate each matrix element[i] with element[i-1]
                                     if method == 'Erange': you correlate with the mean pp of an energy range
+                                    if method == 'window': you select the N profiles around your profile to correlate with
         range_en (tuple, len == 2): default is None. To be provided if method == 'Erange' (e.g. range_en = [5.0,6.0])
     Raises:
         ValueError: if the Energy range is not provided with the method 'Erange'
@@ -2518,6 +2519,18 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
                 ref = pp[i - 1, :]
                 y = normalize(ref)
                 corr = np.correlate(np.tile(x, 2), y) / len(x)
+        elif method == 'window':
+            new = pp[i, :]
+            x = normalize(new)
+            start = max(0, i - window)
+            end = min(pp.shape[0] -1, i + window)
+            emin = ee_pulsed[np.where(ee_pulsed == ee_pulsed[start])][0]
+            emax = ee_pulsed[np.where(ee_pulsed == ee_pulsed[end])][0]
+            profiles_window = partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
+            y = normalize(profiles_window)
+            corr = np.correlate(np.tile(x, 2), y) / len(x)
+
+
         else:
             raise ValueError(f'The called method {method} is not defined, you can provide: None, Erange, moving')
 
@@ -2578,36 +2591,34 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
                                      trimlowlimit=0.1, trimhighlimit=0.1,
                                      use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
                                      margin=0.1, debug_indexes=[], distance_factor=1.5,
-                                     read=False, output_file=None, method=None, range_en=None):
+                                     read=False, output_file=None, method=None, range_en=None, window=None):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
         pp (numpy array): pulse profile from the energy-phase matrix
-        dpp (numpy array): pulse profile errors from the energy-phase matrix erro
+        dpp (numpy array): pulse profile errors from the energy-phase matrix error
         ee_pulsed (list, optional): energy scale (only for plotting). Defaults to [].
         dee_pulsed (list, optional): energy scale uncertainty (only for plotting). Defaults to [].
         n_simul (int, optional): number of simulations to compute the error. Default is 100.
-        trimlowlimit (float,optional): low limit for computing trimmed standard deviation. Default is 0.1.
-	   trimhighlimit (float,optional): high limit for computing trimmed standard deviation. Default is 0.1.
-	    use_poisson (bool, optional): If using Poisson error. Default is False.
+        trimlowlimit (float, optional): low limit for computing trimmed standard deviation. Default is 0.1.
+        trimhighlimit (float, optional): high limit for computing trimmed standard deviation. Default is 0.1.
+        use_poisson (bool, optional): If using Poisson error. Default is False.
         n_to_fit (int, optional): number of bins to fit the peak on each side of the maximum cross correlation. Defaults to 3.
         debug_plot (bool, optional): if making debug plots for correlation. Defaults to False.
-        stem (_type_, optional): If not nome, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
+        stem (str, optional): If not None, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
         title (str, optional): Title of the plot. Defaults to ''.
         margin (float, optional): parameter to realign the phases, see the align_phases function.
-        distance_factor (float, optional): parameter to realign phases, see align_phases
-        debug_indexes (list, ptional): indexes to perform debug output for phase_align. Defaults to [].
-        method (string, optionel): default is None.
+        distance_factor (float, optional): parameter to realign phases, see align_phases.
+        debug_indexes (list, optional): indexes to perform debug output for phase_align. Defaults to [].
+        method (string, optional): default is None.
                                     if method == 'moving': you correlate each matrix element[i] with element[i-1]
                                     if method == 'Erange': you correlate with the mean pp of an energy range
-        range_en (tuple, len == 2): default is None. To be provided if method == 'Erange' (e.g. range_en = [5.0,6.0])
-
-
+                                    if method == 'window': you select the N profiles around your profile to correlate with.
+        range_en (tuple, optional): to be provided if method == 'Erange' (e.g. range_en = [5.0,6.0]).
 
     Raises:
-        ValueError: Value Error if the energy scale does not match the matrix when plotting
         ValueError: if the Energy range is not provided with the method 'Erange'
-        ValueError: if the provided Energy range is not a tuple or length =! 2
+        ValueError: if the provided Energy range is not a tuple or length != 2
         ValueError: if the given method is wrong
 
     Returns:
@@ -2621,6 +2632,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         'n_to_fit': n_to_fit,
     }
 
+    # Load data if required
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
             with open(output_file) as ff:
@@ -2634,6 +2646,8 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             return lags, lag_errors, correlations, correlation_errors
         else:
             logger.warning(f'{output_file} is not a file, recomputing lags')
+
+    # Call get_different_correlations based on the method
     if method is None:
         lags, correlations = get_different_correlations(**common_args)
     elif method == 'Erange':
@@ -2642,13 +2656,20 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         if not isinstance(range_en, (list, tuple)) or len(range_en) < 2:
             raise ValueError("Enrange must be a list or tuple with at least two elements")
         lags, correlations = get_different_correlations(**common_args, method=method, Enrange=range_en)
-
     elif method == 'moving':
         lags, correlations = get_different_correlations(**common_args, method=method)
+    elif method == 'window':
+        if window is None:
+            raise ValueError("The window size must be provided for the 'window' method")
+        lags, correlations = get_different_correlations(**common_args, method=method, window=window)
+    else:
+        raise ValueError(f'The called method {method} is not defined, you can provide: None, Erange, moving, window')
 
+    # Initialize arrays for storing simulated lags and correlations
     fake_lags = np.empty([n_simul, pp.shape[0]], dtype=float)
     fake_corrs = np.empty([n_simul, pp.shape[0]], dtype=float)
 
+    # Run simulations to estimate errors
     for i in range(n_simul):
         if use_poisson:
             fake_pp = random.poisson(pp)
@@ -2656,7 +2677,6 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             fake_pp = random.normal(pp, dpp)
         debug = False
         if i in debug_indexes:
-            # print(i)
             debug = True
         if method is None:
             fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
@@ -2668,33 +2688,42 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         elif method == 'moving':
             fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
                                                                            plot=(debug_plot & debug), method=method)
+        elif method == 'window':
+            fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
+                                                                           plot=(debug_plot & debug), method=method,
+                                                                           window=window)
         else:
-            raise ValueError(f'The called method {method} is not defined, you can provide: None, Erange, moving')
+            raise ValueError(
+                f'The called method {method} is not defined, you can provide: None, Erange, moving, window')
 
+    # Align the simulated lags
     for i in range(fake_lags.shape[1]):
         debug = False
         if i in debug_indexes:
             debug = True
         fake_lags[:, i] = align_phases(fake_lags[:, i], debug=debug, label='%.1f kev' % (ee_pulsed[i]),
-                                             margin=margin,
-                                             distance_factor=distance_factor)
+                                       margin=margin,
+                                       distance_factor=distance_factor)
 
+    # Compute error propagation (standard deviations) based on the simulations
     lag_errors = trimmed_std((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
     lag_checks = trimmed_mean((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
     correlation_errors = trimmed_std((fake_corrs), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
 
+    # Correct any lags that are out of range
     lags[lags > 0.5] -= 1.0
     lag_checks[lag_checks > 0.5] -= 1.0
-
     lags[lags < -0.5] += 1.0
     lag_checks[lag_checks < -0.5] += 1.0
 
+    # Save results to file if requested
     if output_file is not None:
         with open(output_file, 'w') as ff:
             ff.write(' ee dee lag lag_error correlation correlation_error\n')
             for ee, dee, x, y, z, t in zip(ee_pulsed, dee_pulsed, lags, lag_errors, correlations, correlation_errors):
                 ff.write('%e %e %e %e %e %e\n' % (ee, dee, x, y, z, t))
 
+    # Debug plot if requested
     if debug_plot:
         for i in range(fake_lags.shape[1]):
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6, 8))
@@ -2704,6 +2733,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             ax2.hist(fake_corrs[:, i], bins=int(n_simul / 5))
             ax1.set_ylabel('Correlations')
 
+    # Save plot with stem if requested
     if stem is not None:
         if len(ee_pulsed) != len(lags):
             raise ValueError('You should provide energy vectors with size %d to plot, but was %d' % \
@@ -2733,6 +2763,9 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             fig.savefig(stem + '_lag_correlation.png')
 
     return lags, lag_errors, correlations, correlation_errors
+
+
+
 
 
 
