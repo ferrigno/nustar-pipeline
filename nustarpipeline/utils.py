@@ -222,10 +222,10 @@ n
 '''
 
 
-def get_nu_search_limits(filename, freq_search_interval=0.2, 
-                         plot_filename=None, min_frequency=1e-4, 
+def get_nu_search_limits(filename, freq_search_interval=0.2,
+                         plot_filename=None, min_frequency=1e-4,
                          max_frequency=10., orbitfile=None):
-    """It uses the Lomb-Scargle periodogram to find a range of spin 
+    """It uses the Lomb-Scargle periodogram to find a range of spin
         frequencies to explore
         to find a reliable periodicity
 
@@ -372,7 +372,7 @@ no
 '''
 
 
-def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32, 
+def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32,
                  orbitfile=None, nudot=0, t_ref=0, user_gti=None,
                  nudodot=0):
 
@@ -408,13 +408,13 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32,
                 with open('timing_cmd.txt', 'w') as ff:
                     if type(en_step) is float:
                         ff.write(enphase_cmd % ('%s%s_ENPHASE.fits' % (tt, unit),
-                                                n_bins, t_ref, freq, nudot, nudodot, 
+                                                n_bins, t_ref, freq, nudot, nudodot,
                                                 en_step, min_en, max_en) )
                     else:
                         if not os.path.isfile(en_step):
                             raise FileExistsError('File %s does not exist' % en_step)
                         ff.write(enphase_cmd_binfile % ('%s%s_ENPHASE.fits' % (tt, unit),
-                                                        n_bins, t_ref, freq, nudot, 
+                                                        n_bins, t_ref, freq, nudot,
                                                         nudodot, en_step))
             else:
                 if not os.path.isfile(orbitfile):
@@ -423,7 +423,7 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32,
                 with open('timing_cmd.txt', 'w') as ff:
                     if type(en_step) is float:
                         ff.write(enphase_cmd_orbit % ('%s%s_ENPHASE.fits' % (tt, unit), orbitfile,
-                                                      n_bins, t_ref, freq, nudot, 
+                                                      n_bins, t_ref, freq, nudot,
                                                       nudotdot, en_step, min_en, max_en) )
                     else:
                         if not os.path.isfile(en_step):
@@ -604,8 +604,8 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_
     return t_minA, t_maxA, ptA, dptA, ptbA, dptbA
 
 
-def read_and_sum_matrixes(kind, background_difference_limit=-1, 
-                          use_counts=False, subtract_background=True, 
+def read_and_sum_matrixes(kind, background_difference_limit=-1,
+                          use_counts=False, subtract_background=True,
                           nbins=None):
     '''
     Reads and sum matrixes fromt he two NuSTAR units by reading the files
@@ -650,9 +650,9 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1,
                                                              subtract_background=subtract_background,
                                                              nbins=nbins)
     t_minB, t_maxB, ptB, dptB, ptbB, dptbB = read_one_matrix(kind, 'B',
-                                                             background_difference_limit=background_difference_limit, 
-                                                             use_counts=use_counts, 
-                                                             subtract_background=subtract_background, 
+                                                             background_difference_limit=background_difference_limit,
+                                                             use_counts=use_counts,
+                                                             subtract_background=subtract_background,
                                                              nbins=nbins)
 
     if background_difference_limit > 0:
@@ -667,12 +667,12 @@ def read_and_sum_matrixes(kind, background_difference_limit=-1,
     else:
         # print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         t_min, t_max, ptA, dptA, _, _, ptB, dptB = \
-            pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minB, 
+            pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minB,
                                     t_maxB, ptB, dptB)
         # print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         # print(t_minA.shape, t_minB.shape, t_maxA.shape,  t_maxB.shape)
         _, _, ptbA, dptbA, _, _, ptbB, dptbB = \
-            pad_matrices_with_zeros(t_minA, t_maxA, ptbA, dptbA, t_minB, 
+            pad_matrices_with_zeros(t_minA, t_maxA, ptbA, dptbA, t_minB,
                                     t_maxB, ptbB, dptbB)
         # print(ptA.shape, ptB.shape, ptbA.shape,  ptbB.shape)
         # print(t_minA.shape, t_minB.shape, t_maxA.shape,  t_maxB.shape)
@@ -793,8 +793,8 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32,
             with open('list_evt.txt', 'w') as ff:
                 if user_gti is not None:
                     with open('gti_select_cmd.txt', 'w') as f2:
-                        f2.write(xselect_gti_filter % ('%s%s.evt' % (tt, unit), 
-                                                       user_gti, 
+                        f2.write(xselect_gti_filter % ('%s%s.evt' % (tt, unit),
+                                                       user_gti,
                                                        '%s%s_filtered.evt' % (tt, unit)))
                     run('rm -f %s%s_filtered.evt' % (tt, unit))
                     run('xselect < gti_select_cmd.txt')
@@ -805,7 +805,7 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32,
             with open('timing_cmd.txt', 'w') as ff:
                 if orbitfile is None:
                     ff.write(tphase_cmd % ('%s%s_TPHASE.fits' % (tt, unit),
-                                           n_bins, t_ref, freq, nudot, 
+                                           n_bins, t_ref, freq, nudot,
                                            nudotdot, t_step, min_en, max_en))
                 else:
                     if not os.path.isfile(orbitfile):
@@ -817,12 +817,12 @@ def make_tphase(freq,  min_en=3., max_en=70., t_step=1000, n_bins=32,
                     #                        n_bins, t_ref, freq, nudot, t_step, min_en, max_en))
 
             run()
-            shutil.copy('%s%s_TPHASE.fits' % (tt, unit), 
+            shutil.copy('%s%s_TPHASE.fits' % (tt, unit),
                         '%s%s_TPHASE_%03d.fits' % (tt, unit, n_bins))
 
 
-def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix, 
-                 min_s_n=50, only_pulsed=False, use_counts=False, 
+def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix,
+                 min_s_n=50, only_pulsed=False, use_counts=False,
                  background_matrix=None,
                  flip=False):
     '''
@@ -1024,9 +1024,9 @@ def compute_a_b_sigma_a_sigma_b(counts, counts_err, K):
     return a, b, sigma2_a, sigma2_b
 
 
-def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1, 
-                                 background=None, 
-                                 background_error=None, 
+def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1,
+                                 background=None,
+                                 background_error=None,
                                  plot=False, label='', verbose=False,
                                  statistics='cstat', level=0.1):
 
@@ -1054,7 +1054,7 @@ def pulse_fraction_from_data_rms(counts, counts_err, n_harm=-1,
     N = np.size(counts)
 
     if n_harm <= 0:
-        K = get_n_harm(counts, counts_err, n_harm_min=2, n_harm_max=-1, 
+        K = get_n_harm(counts, counts_err, n_harm_min=2, n_harm_max=-1,
                        statistics=statistics, level=level)
     elif n_harm > N/2:
         K = int(N/2)
@@ -1167,7 +1167,7 @@ def get_phases(pp, dpp, ind_selected=None, ee_pulsed=None, dee_pulsed=None,
             ee_pulsed, dee_pulsed, \
                 As, dAs, phases, dphases, \
                 A2s, dA2s, phases2, dphases2 = np.loadtxt(output_file,
-                                                          unpack=True, 
+                                                          unpack=True,
                                                           skiprows=1)
             return As, dAs, phases, dphases, A2s, dA2s, phases2, dphases2
         else:
@@ -1213,7 +1213,7 @@ def get_phases(pp, dpp, ind_selected=None, ee_pulsed=None, dee_pulsed=None,
             for j, i in enumerate(ind_selected):
                 out.write('%e %e %e %e %e %e %e %e %e %e\n' % (ee_pulsed[i],
                                                                dee_pulsed[i],
-                                                               As[j], dAs[j], 
+                                                               As[j], dAs[j],
                                                                phi0[j],
                                                                dphases[j],
                                                                A2s[j], dA2s[j],
@@ -1228,9 +1228,9 @@ def get_phases(pp, dpp, ind_selected=None, ee_pulsed=None, dee_pulsed=None,
                           yerr=dphases, linestyle='',
                           marker='.',color=next(color))
         ax[0][0].set_ylabel('$\phi_1$')
-        ax[1][0].errorbar(ee_pulsed[ind_selected], As, 
+        ax[1][0].errorbar(ee_pulsed[ind_selected], As,
                           xerr=dee_pulsed[ind_selected],
-                          yerr=dAs, linestyle='', 
+                          yerr=dAs, linestyle='',
                           marker='.', color=next(color))
         ax[1][0].set_ylabel('$A_1$')
         ax[0][1].errorbar(ee_pulsed[ind_selected], phi0_2,
@@ -1238,12 +1238,12 @@ def get_phases(pp, dpp, ind_selected=None, ee_pulsed=None, dee_pulsed=None,
                           yerr=dphases2, linestyle='',
                           marker='.',color=next(color))
         ax[0][1].set_ylabel('$\phi_2$')
-        ax[1][1].errorbar(ee_pulsed[ind_selected], A2s, 
+        ax[1][1].errorbar(ee_pulsed[ind_selected], A2s,
                           xerr=dee_pulsed[ind_selected],
-                          yerr=dA2s, linestyle='', 
+                          yerr=dA2s, linestyle='',
                           marker='.',color=next(color))
         ax[1][1].set_ylabel('$A_2$')
-        
+
         plt.subplots_adjust(left=None, bottom=None, right=None, top=None,
                             wspace=0.4, hspace=None)
         for aa in ax[1][:]:
@@ -1258,9 +1258,9 @@ def get_phases(pp, dpp, ind_selected=None, ee_pulsed=None, dee_pulsed=None,
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms',
                         output_file=None, read_pf=False,
-                        pp_back=None, dpp_back=None, n_harms=1, 
+                        pp_back=None, dpp_back=None, n_harms=1,
                         verbose=False, level=5e-2,
-                        use_poisson=True, statistics='cstat', 
+                        use_poisson=True, statistics='cstat',
                         plot=False, **kwargs):
     """ this functions is made to be a wrapper of different
     methods to compute the pulsed fraction at each selected energy bin
@@ -1319,19 +1319,19 @@ def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms',
         #RMS with fixed n_harm
             if not verbose:
                 pulsed_frac[i] = pulse_fraction_from_data_rms(x,
-                                                              dx, 
-                                                              n_harm=n_harms, 
+                                                              dx,
+                                                              n_harm=n_harms,
                                                               background=x_b,
-                                                              background_error=dx_b, 
+                                                              background_error=dx_b,
                                                               statistics=statistics)
-                dpulsed_frac[i] = get_error_from_simul(x, dx, 
-                                                       pulse_fraction_from_data_rms, 
+                dpulsed_frac[i] = get_error_from_simul(x, dx,
+                                                       pulse_fraction_from_data_rms,
                                                        n_simul=1000,
-                                                       n_harm=n_harms, 
+                                                       n_harm=n_harms,
                                                        background=x_b,
                                                        background_error=dx_b,
                                                        use_poisson=use_poisson,
-                                                       statistics=statistics, 
+                                                       statistics=statistics,
                                                        **kwargs)
             else:
                 pulsed_frac[i], n_harm[i] = pulse_fraction_from_data_rms(x,dx, n_harm=n_harms, background=x_b,
@@ -2780,22 +2780,25 @@ def find_sudden_changes(
     return results
 
 
-def align_using_ssd(a_in, b_in, smoothing=False, n_to_fit=3):
+def align_using_ssd(a_in, b_in, period = None, smoothing=False, n_to_fit=3):
 
     """Takes two arrays - signals - pulse profiles and aligns them by finding the minimum of the sum of squared differences (SSD).
-       It slides the second array `b` over the first array `a`, computes the SSD at each shift, and fits a Gaussian to the SSD
-       values around the minimum to refine the best shift.
-
+       It rolls the second array `b` over the first array `a`, computes the SSD at each shift, and fits a Gaussian to the SSD
+       values around the minimum to refine the best shift. If the period is given, it returns the time in seconds that the second
+       pulse profile should be shifted. Else, it returns the phase bins.
        The new t_ref would be: tref = tref - period*phi
 
     Args:
         a (numpy array): The reference array on which the second array will be aligned.
         b (numpy array): The second array that is being aligned to the first array.
+        period (float): If given, it returs the time in seconds of the shift
         smoothing (bool, optional): If True, applies spline smoothing to both arrays before alignment.
         n_to_fit (int, optional): The number of points on either side of the minimum SSD to use for fitting the Gaussian.
 
     Returns:
         phbins (float) [-0.5,+0.5]: The phase bin shift based on the best shift and the phase bin spacing.
+    or
+        seconds (float): The shift in seconds ( plus or minus)
     """
 
     from lmfit.models import GaussianModel, PolynomialModel
@@ -2819,12 +2822,7 @@ def align_using_ssd(a_in, b_in, smoothing=False, n_to_fit=3):
 
     # For each shift, calculate ssd
     for shift in shifts:
-        if shift < 0:  # Shift left
-            b_shifted = np.pad(b[-shift:], (0, -shift), mode='constant')
-        elif shift > 0:  # Shift right
-            b_shifted = np.pad(b[:-shift], (shift, 0), mode='constant')
-        else:  # No shift
-            b_shifted = b
+        b_shifted = np.roll(b, shift)
 
         # Calculate ssd
         ssd = np.sum((a - b_shifted) ** 2)
@@ -2862,13 +2860,96 @@ def align_using_ssd(a_in, b_in, smoothing=False, n_to_fit=3):
 
     fit_result = mod.fit(to_fit, pars, x=x_to_fit)
 
-    # best shift from fit
-    best_shift = fit_result.params['center'].value
+    # in case the gaussian fit is not succesfull
+    if fit_result.success:
+        best_shift = fit_result.params['center'].value
+    elif not fit_result.success:
+        logger.warning("Gaussian fit failed, using the phase bin with the minimum SSD.")
+        best_shift = shifts[i_min]  # fallback to raw minimum
 
     #  phase bin shift
-    phbins = round(best_shift * phase_bin_spacing,2)
+    phbins = best_shift * phase_bin_spacing
     if phbins > 0.5:
         phbins = phbins - 1
 
     # return x_to_fit, fit_result.best_fit, best_shift, ssd_values[i_min], ssd_values, phbins, shifts
-    return phbins
+    if period:
+        seconds = period*phbins
+        return seconds
+    else:
+        return phbins
+
+
+def adjust_energy_range(e_min, e_max, ene_min, ene_max, narrow=False):
+    '''
+    Tool for exact energy range selection of the energy resolved pulse profile.
+    After creating the energy-phase matrix, one wants to plot the pulse profile of a specific energy range.
+    In this case, they will choose an energy range of 3-20 keV, for insance. However, if this energy range given by the user,
+    does not exactly follow the energy binning of the instrument, then the 3-20 keV is NOT the exact energy range of the
+    plotted pulse profile. This tool allows the user to give as an input the e_min and e_max arrays of the energy bins of the matrix,
+    and it will return the indices of the matrix of the pulse profile that correspond to the "new" energy range that respects
+    the energy binning of the instrument, narrowed or expanded depending on the narrow value (True or False).
+
+    For example: if ene_min = 3.1 keV but the actual energy bins there are 3 and 3.2 kev, then in the case of narrow,
+    the resulting minimum energy will be 3.2 keV (and therefore narrowing the energy range).
+    If narrow = True, then the new minimum of the energy range will be 3 keV (therefore, expanding the energy range).
+    If the ene_min chosen by the user has the same value as an existent energy bin, then nothing happens to that value.
+    Same exact story for the ene_max.
+
+    Example:
+    # construction of the matrix:
+    e_min_orig, e_max_orig, pp_orig, dpp_orig, pp_orig_back, dpp_orig_back =  utils.read_and_sum_matrixes(...)
+
+    # rebinning:
+    e_min, e_max, pp, dpp, pp_back, dpp_back = utils.rebin_matrix(e_min_orig,e_max_orig, pp_orig, dpp_orig, ...)
+
+    # Then,
+    ene_ensel = adjust_energy_range(e_min, e_max, ene_min, ene_max, narrow=False)
+    energy_resolved_pulse_profile = pp[ene_ensel]
+    errors_energy_resolved_pulse_profile = dpp[ene_ensel]
+
+     ====================================================================================
+     Args:
+        e_min, e_max (array): Full arrays contaning the e_min and e_max for each energy bin.
+        ene_min, ene_max (float): Single values that specify the min and max of the energy range of the energy resolved pulse profile
+        narrow (boolean): A flag to narrow or expand the energy range.
+
+     Returns:
+        ene_ensel (array): the indices of the pp of the new energy range that respects the energy binning of the instrument
+
+    '''
+
+    ene_min_exists = np.any(np.isclose(e_min, ene_min))
+    ene_max_exists = np.any(np.isclose(e_max, ene_max))
+
+    # Find the closest indices to emin and emax and use them
+    idx_min = np.searchsorted(e_min, ene_min, 'left')
+    if idx_min > 0 and not ene_min_exists:
+        idx_min -= 1
+
+    idx_max = np.searchsorted(e_max, ene_max, 'right') - 1
+    if idx_max < len(e_max) - 1 and not ene_max_exists:
+        idx_max += 1
+
+    ene_where = np.arange(idx_min, idx_max + 1)
+
+    if narrow:
+        # Narrowing:
+        if ene_min_exists and ene_max_exists:
+            ene_ensel = ene_where
+        else:
+            ene_ensel = ene_where[1:-1] if not ene_min_exists and not ene_max_exists else ene_where
+            ene_ensel = ene_where[1:] if not ene_min_exists and ene_max_exists else ene_ensel
+            ene_ensel = ene_where[:-1] if ene_min_exists and not ene_max_exists else ene_ensel
+    else:
+        # Expanding
+        ene_ensel = ene_where
+        if not ene_min_exists and idx_min > 0:
+            ene_ensel = np.insert(ene_ensel, 0, idx_min - 1)
+        if not ene_max_exists and idx_max < len(e_max) - 1:
+            ene_ensel = np.append(ene_ensel, idx_max + 1)
+
+    print('energy range before:', ene_min, ene_max)
+    print('energy range after:', e_min[ene_ensel[0]], e_max[ene_ensel[-1]])
+
+    return ene_ensel
