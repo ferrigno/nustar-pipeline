@@ -160,7 +160,9 @@ y
 '''
 
 
-def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='A',orbitfile=None,
+def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, 
+                        unit='A',
+                        orbitfile=None,
                         actual_search=True):
     """It finds the spin frequency using epoch folding
 
@@ -194,7 +196,8 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
                 if not os.path.isfile(orbitfile):
                     raise FileExistsError('File %s does not exist' % orbitfile)
 
-                ff.write(efold_orbit_cmd % (min_en, max_en, orbitfile, n_bins, nu_min, nu_max))
+                ff.write(efold_orbit_cmd % (min_en, max_en, orbitfile, n_bins, 
+                                            nu_min, nu_max))
 
         run()
 
@@ -203,6 +206,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, unit='
     x = np.loadtxt('ef_pipe_res.dat', dtype=np.double)
 
     return x[2]
+
 
 ls_command = '''13
 %s
@@ -268,6 +272,7 @@ def get_nu_search_limits(filename, freq_search_interval=0.2,
         plt.savefig(plot_filename)
 
     return nu_start, nu_stop
+
 
 enphase_cmd = '''17
 list_evt.txt
@@ -947,9 +952,12 @@ def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix,
             return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses)
     else:
         if flip:
-            return np.flip(np.array(new_e_mins)), np.flip(np.array(new_e_maxs)), np.flip(np.array(new_pulses)), np.flip(np.array(dnew_pulses)), np.flip(np.array(new_pulses_b)), np.flip(np.array(dnew_pulses_b))
+            return np.flip(np.array(new_e_mins)), np.flip(np.array(new_e_maxs)),\
+                np.flip(np.array(new_pulses)), np.flip(np.array(dnew_pulses)), \
+                    np.flip(np.array(new_pulses_b)), np.flip(np.array(dnew_pulses_b))
         else:
-            return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses), np.array(dnew_pulses), np.array(new_pulses_b), np.array(dnew_pulses_b)
+            return np.array(new_e_mins), np.array(new_e_maxs), np.array(new_pulses),\
+                np.array(dnew_pulses), np.array(new_pulses_b), np.array(dnew_pulses_b)
 
 
 def pulsed_fraction_area(c, dc, background=None, background_error=None):
@@ -1122,11 +1130,37 @@ def subtract_background(a0, background, background_error):
     return a0_out
 
 
-def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None,
+def get_phases(pp, dpp, ind_selected=None, ee_pulsed=None, dee_pulsed=None,
                plot=True,
-               margin=0.5, debug=True, distance_factor=2,
+               margin=0.5, debug=False, distance_factor=2,
                output_figure_file=None,
                output_file=None, read=False):
+    """gets the phases with uncertainties of all pulses in a matrix
+
+    Args:
+        pp (numopy array): a time- or energy-phase matrix
+        dpp (numopy array): a time- or energy-phase uncertainty matrix
+        ind_selected (numpy array, optional): a selection index, Defaults to None -> keeps all
+        ee_pulsed (numpy array, optional): the axis vector (energy). Defaults to None.
+        dee_pulsed (numpy array, optional): the axis vector uncertainty (energy). Defaults to None.
+        plot (bool, optional): if making the plot. Defaults to True.
+        margin (float, optional): parameter to align_phases. Defaults to 0.5.
+        debug (bool, optional): if show debug. Defaults to False.
+        distance_factor (int, optional): parameer to align matrix. Defaults to 2.
+        output_figure_file (str, optional): file name to save the figure. Defaults to None.
+        output_file (string, optional): a file to putput the phases. Defaults to None.
+        read (bool, optional): if try to read the results from output_file. Defaults to False.
+
+    Returns:
+       np.array(As) amplitudes of fundamental
+       np.array(dAs) amplitude- of-fundamental uncertainties
+       np.array(phi0) phases of fundamental
+       np.array(dphases) phase-of-fundamental uncertainties
+       np.array(A2s) amplitudes of harmonic
+       np.array(dA2s) amplitude-of-harmonic uncertainties
+       np.array(phi0_2) phases of harmonic
+       np.array(dphases2) phase-of-harmonic uncertainties
+    """    
 
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
@@ -1139,6 +1173,9 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None,
         else:
             logger.warning(f'{output_file} is not a file, recomputing phases')
 
+    if ind_selected is None:
+        ind_selected = range(pp.shape[0])
+
     phases = []
     dphases = []
     phases2 = []
@@ -1148,7 +1185,7 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None,
     dAs = []
     A2s = []
     dA2s = []
-
+    
     for i in ind_selected:
         y = pp[i,:]
         dy = dpp[i,:]
@@ -1216,7 +1253,7 @@ def get_phases(pp, dpp, ind_selected, ee_pulsed=None, dee_pulsed=None,
             plt.savefig(output_figure_file)
 
     return np.array(As), np.array(dAs), np.array(phi0), np.array(dphases), \
-           np.array(A2s), np.array(dA2s), np.array(phi0_2), np.array(dphases2)
+        np.array(A2s), np.array(dA2s), np.array(phi0_2), np.array(dphases2)
 
 
 def get_pulsed_fraction(e_min, e_max, pp, dpp, method_calc_rms='explicit_rms',

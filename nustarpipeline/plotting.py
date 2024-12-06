@@ -124,21 +124,20 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     return axis
 
 
-
-
-def plot_matrix_as_lines(t, pp, dpp, 
-                         kind='E', 
-                         normalize=True, 
-                         offset=2, 
-                         n_lines=10, 
-                         axis=None, 
+def plot_matrix_as_lines(t, pp, dpp,
+                         kind='E',
+                         normalize=True,
+                         offset=2,
+                         n_lines=10,
+                         axis=None,
                          axis_legend=None,
-                         stem='', 
-                         phase_on_y = False,
+                         stem='',
+                         phase_on_y=False,
                          log_spacing=True,
                          annotate=True,
                          double_plot=True,
-                         x_axis_on_top=False,cmap = plt.cm.magma):
+                         x_axis_on_top=False,
+                         cmap=plt.cm.magma):
     '''
 
     :param t: time or energy array
