@@ -11,4 +11,3 @@ setup(description="nustar-pipeline",
       version='0.2.24',
       include_package_data=True,
       setup_requires=setup_requires)
-    
