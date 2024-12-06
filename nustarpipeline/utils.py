@@ -2459,21 +2459,21 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
     return file_name
 
 
-def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, method=None, Enrange=None, window = None):
+def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, method=None, xrange=None, window = None):
     """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the
     correlation vector
     Args:
         pp (numpy array): the pulse profile from the energy or the time-phase matrix
         plot (bool, optional): if making debug plots. Defaults to False.
         n_to_fit (int, optional): number of bins to use for the fit on each side of the peak. Defaults to 3.
-        method (string, optionel): default is None.
+        method (string, optionel): default is None (uses all pulses, except the one in use).
                                     if method == 'moving': you correlate each matrix element[i] with element[i-1]
-                                    if method == 'Erange': you correlate with the mean pp of an energy range
+                                    if method == 'range': you correlate with the mean pp of an energy range
                                     if method == 'window': you select the N profiles around your profile to correlate with
-        range_en (tuple, len == 2): default is None. To be provided if method == 'Erange' (e.g. range_en = [5.0,6.0])
+        xrange (tuple, len == 2): default is None. To be provided if method == 'range' (e.g. xrange = [5.0,6.0])
     Raises:
-        ValueError: if the Energy range is not provided with the method 'Erange'
-        ValueError: if the provided Energy range is not a tuple or length =! 2
+        ValueError: if the range is not provided with the method 'range'
+        ValueError: if the provided range is not a tuple or length =! 2
         ValueError: if the given method is wrong
     Returns:
         numpy arrays: lag, correlation
@@ -2495,16 +2495,16 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
             y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
             y = normalize(y)
             corr = np.correlate(np.tile(x, 2), y) / len(x)
-        elif method == 'Erange':
-            if Enrange is None:
+        elif method == 'range':
+            if xrange is None:
                 raise ValueError("Enrange must be provided when using method 'Erange'")
 
-            if not isinstance(Enrange, (list, tuple)) or len(Enrange) < 2:
-                raise ValueError("Enrange must be a list or tuple with at least two elements")
+            if not isinstance(xrange, (list, tuple)) or len(xrange) < 2:
+                raise ValueError("range must be a list or tuple with at least two elements")
             x = normalize(pp[i])
-            emin = Enrange[0]
-            emax = Enrange[1]
-            pp_ref = plotting.partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
+            emin = xrange[0]
+            emax = xrange[1]
+            pp_ref = partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
             y = normalize(pp_ref)
             corr = np.correlate(np.tile(x, 2), y) / len(x)
         elif method == 'moving':
@@ -2532,7 +2532,7 @@ def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, metho
 
 
         else:
-            raise ValueError(f'The called method {method} is not defined, you can provide: None, Erange, moving')
+            raise ValueError(f'The called method {method} is not defined, you can provide: None, range, moving')
 
         i_max = np.argmax(corr)
 
@@ -2591,7 +2591,8 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
                                      trimlowlimit=0.1, trimhighlimit=0.1,
                                      use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
                                      margin=0.1, debug_indexes=[], distance_factor=1.5,
-                                     read=False, output_file=None, method=None, range_en=None, window=None):
+                                     read=False, output_file=None, method=None, xrange=None, window=None,
+                                     kind='E'):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
@@ -2610,14 +2611,15 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         margin (float, optional): parameter to realign the phases, see the align_phases function.
         distance_factor (float, optional): parameter to realign phases, see align_phases.
         debug_indexes (list, optional): indexes to perform debug output for phase_align. Defaults to [].
-        method (string, optional): default is None.
+        method (string, optional): default is None, computes correlation with all pulses except the one considered.
                                     if method == 'moving': you correlate each matrix element[i] with element[i-1]
-                                    if method == 'Erange': you correlate with the mean pp of an energy range
+                                    if method == 'xrange': you correlate with the mean pp of an input range
                                     if method == 'window': you select the N profiles around your profile to correlate with.
-        range_en (tuple, optional): to be provided if method == 'Erange' (e.g. range_en = [5.0,6.0]).
+        range_en (tuple, optional): to be provided if method == 'range' (e.g. range = [5.0,6.0]).
+        kind (str, optional): it we plot _E_nergy- or _T_ime-Phase matrix (default: 'E', energy-phase)
 
     Raises:
-        ValueError: if the Energy range is not provided with the method 'Erange'
+        ValueError: if the Energy range is not provided with the method 'range'
         ValueError: if the provided Energy range is not a tuple or length != 2
         ValueError: if the given method is wrong
 
@@ -2650,12 +2652,12 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
     # Call get_different_correlations based on the method
     if method is None:
         lags, correlations = get_different_correlations(**common_args)
-    elif method == 'Erange':
-        if range_en is None:
+    elif method == 'range':
+        if xrange is None:
             raise ValueError("Enrange must be provided when using method 'Erange'")
-        if not isinstance(range_en, (list, tuple)) or len(range_en) < 2:
+        if not isinstance(xrange, (list, tuple)) or len(xrange) < 2:
             raise ValueError("Enrange must be a list or tuple with at least two elements")
-        lags, correlations = get_different_correlations(**common_args, method=method, Enrange=range_en)
+        lags, correlations = get_different_correlations(**common_args, method=method, xrange=xrange)
     elif method == 'moving':
         lags, correlations = get_different_correlations(**common_args, method=method)
     elif method == 'window':
@@ -2663,7 +2665,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             raise ValueError("The window size must be provided for the 'window' method")
         lags, correlations = get_different_correlations(**common_args, method=method, window=window)
     else:
-        raise ValueError(f'The called method {method} is not defined, you can provide: None, Erange, moving, window')
+        raise ValueError(f'The called method {method} is not defined, you can provide: None, range, moving, window')
 
     # Initialize arrays for storing simulated lags and correlations
     fake_lags = np.empty([n_simul, pp.shape[0]], dtype=float)
@@ -2681,10 +2683,10 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         if method is None:
             fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
                                                                            plot=(debug_plot & debug))
-        elif method == 'Erange':
+        elif method == 'range':
             fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
                                                                            plot=(debug_plot & debug), method=method,
-                                                                           Enrange=range_en)
+                                                                           xrange=xrange)
         elif method == 'moving':
             fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
                                                                            plot=(debug_plot & debug), method=method)
@@ -2694,7 +2696,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
                                                                            window=window)
         else:
             raise ValueError(
-                f'The called method {method} is not defined, you can provide: None, Erange, moving, window')
+                f'The called method {method} is not defined, you can provide: None, range, moving, window')
 
     # Align the simulated lags
     for i in range(fake_lags.shape[1]):
@@ -2748,14 +2750,19 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
                      color=next(cc))
         ax1.set_title(title)
         ax1.set_ylabel('Correlation')
-        ax2.set_xscale('log')
-        ax1.set_xscale('log')
+        if kind == 'E':
+            ax2.set_xscale('log')
+            ax1.set_xscale('log')
         ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='', color=next(cc))
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
 
         ax2.set_ylabel('Lag (phase units)')
-        ax2.set_xlabel('Energy (keV)')
+        if kind == 'E':
+            ax2.set_xlabel('Energy (keV)')
+        elif kind == 'T':
+            ax2.set_xlabel('Time')
+            
         if method is not None:
             stem2 = str(method)
             fig.savefig(stem + '_' + stem2 + '_lag_correlation.png')
