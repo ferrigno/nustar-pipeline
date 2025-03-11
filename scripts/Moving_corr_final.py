@@ -156,9 +156,18 @@ ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac = utils.get_pulsed_fraction(e_m
 
 ind_selected = np.where(ee_pulsed <= 70)[0]
  
- window = 3
+window = 3
  
-lag_m, lag_error_m, correlation_m, correlation_error_m = utils.get_cross_correlation_with_error(pp[ind_selected,:], dpp[ind_selected,: ],ee_pulsed=ee_pulsed[ind_selected],dee_pulsed=dee_pulsed[ind_selected], margin=0.2, n_to_fit=3, title=source+ ' ' + obsid,stem =output_dir_figures+'/%s_%s' % (source.replace(' ','_'),obsid),output_file=output_dir_figures+'/lags_corrs_window'+str(window) + dat_file_extension, method = 'window', window = window)
+lag_m, lag_error_m, correlation_m, correlation_error_m = \
+    utils.get_cross_correlation_with_error(pp[ind_selected,:], 
+                                           dpp[ind_selected,: ],
+                                           ee_pulsed=ee_pulsed[ind_selected],
+                                           dee_pulsed=dee_pulsed[ind_selected], 
+                                           margin=0.2, n_to_fit=3, 
+                                           title=source+ ' ' + obsid,
+                                           stem =output_dir_figures+'/%s_%s' % (source.replace(' ','_'),obsid),
+                                           output_file=output_dir_figures+'/lags_corrs_window'+str(window) + dat_file_extension, method = 'window',
+                                           window = window)
 
 
 if False:
