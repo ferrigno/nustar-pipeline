@@ -8,6 +8,6 @@ if {'pytest', 'test', 'ptr'}.intersection(sys.argv):
 
 setup(description="nustar-pipeline",
       long_description=open('README.md').read(),
-      version='0.2.24',
+      version='0.2.25',
       include_package_data=True,
       setup_requires=setup_requires)
