@@ -2032,12 +2032,15 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
     return explore, emcee_plot
 
 
-def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3, **kwargs):
+def error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3, **kwargs):
 
-    return get_error_from_simul(counts, counts_err, pulse_fraction_from_data_rms,
+    return get_error_from_simul(counts, counts_err, 
+                                pulse_fraction_from_data_rms,
                                 n_simul=n_simul, n_harms=n_harm, **kwargs)
 
-def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=True, background=None,
+
+def get_error_from_simul(counts, counts_err, method, n_simul=100, 
+                         use_poisson=True, background=None,
                          background_error=None, trimmed_limits=0.15, **kwargs):
     '''
     :param counts: vector of input data
