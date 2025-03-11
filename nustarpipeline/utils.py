@@ -2038,7 +2038,7 @@ def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3, **kwargs):
                                 n_simul=n_simul, n_harms=n_harm, **kwargs)
 
 def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=True, background=None,
-                         background_error=None, trimmed_limits=0.0, **kwargs):
+                         background_error=None, trimmed_limits=0.15, **kwargs):
     '''
     :param counts: vector of input data
     :param counts_err: vector of input data errors
@@ -2311,7 +2311,7 @@ def get_fourier_coeff(pulse, n=2):
     phi = np.angle(ff[1:n+1])/2/np.pi
     return a, phi
 
-def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, trimmed_limits=0.0):
+def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, trimmed_limits=0.15):
     """ge uncertainty on Fourir coefficients
 
     Args:
