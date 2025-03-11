@@ -157,7 +157,7 @@ def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
             out_dict[dict_name].update({'cstat' : [cstat_obj.chisqr, cstat_obj.nfree, cstat_obj.nfree]})
         return out_dict
     elif cstat_obj is not None:
-        out_dict = { dict_name : {} }
+        out_dict = {dict_name: {}}
         for kk, ii in cstat_obj.params.items():
             if '_fwhm' in kk or '_heig' in kk:
                 continue
@@ -284,7 +284,7 @@ def literature_to_dict(dict_name, fe=None, cyc=None):
 
     return out_dict
 
-## These functions should be moved to another project because they are of general intrest
+# These functions should be moved to another project because they are of general intrest
 
 def evaluate_type(name: str):
     """it return the type from its string represenation

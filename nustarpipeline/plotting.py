@@ -66,7 +66,7 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     cs.cmap.set_under('k')
     cs.set_clim(np.min(levels), np.max(levels))
     if colorbar:
-        cb = plt.colorbar(cs, ax=axis, cax= axis_cb)
+        cb = plt.colorbar(cs, ax=axis, cax=axis_cb)
 
     if energy_on_y:
         axis.set_xlabel('Phase')
