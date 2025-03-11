@@ -1484,12 +1484,10 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         amplitude = [[0., -1., 1.]]
         n_gauss = 1
 
-
     e_turn = 0
 
-    #We start building the outputdictionary
+    # We start building the outputdictionary
     output_dict = {}
-
 
     if make_double_fit:
         if division_derivative_order == 2:
@@ -1532,8 +1530,6 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
             else:
                 amplitude = [[0*ee,-2,2] for ee in forced_gaussian_centroids ]
             n_gauss = len(center)
-
-
 
     pulsed_fit_low, deg_poly_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low],
                                         pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss,
@@ -1584,7 +1580,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
             amplitude = []
             n_gauss = 0
 
-        #print(center,sigma,amplitude)
+        # print(center,sigma,amplitude)
         logger.info('We use %d points in the high-energy' % np.sum(ind_high))
         high_poly_deg = poly_deg[-1]
 
@@ -1632,14 +1628,12 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     if save_plot:
         global_fig.savefig(stem+'pulsed_fitted.pdf')
 
-
-
     return output_dict
 
-
-def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
-                    sigma=[], amplitude=[],
-                    plot_final=True, ylabel = 'PF', print_results=True, y_lim=[0,1.1], x_lim=[3,70], threshold_p_value=1e-4):
+def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, 
+                    center=[], sigma=[], amplitude=[],
+                    plot_final=True, ylabel='PF', print_results=True, 
+                    y_lim=[0, 1.1], x_lim=[3, 70], threshold_p_value=1e-4):
     '''
     this function will fit an input energy range of the pulse profile.
     the fitting function will be a simple polynomial + gaussian
@@ -1691,9 +1685,11 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         running_degree_pol = 1
 
     p_value = 0
-    old_p_value=0
+    old_p_value = 0
 
-    while p_value <= threshold_p_value and np.fabs(p_value - old_p_value) <  threshold_p_value/4 :
+    while p_value <= threshold_p_value and \
+           np.fabs(p_value - old_p_value) < threshold_p_value / 4:
+            
         poly_mod = PolynomialModel(prefix='poly_', degree=running_degree_pol)
         pars = poly_mod.guess(pf, x=en, degree=running_degree_pol)
         mod = poly_mod
@@ -1709,9 +1705,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
                                                 max=amplitude[N - 1][2])
             mod = mod + gauss
 
-
-
-        #initialfit = mod.eval(pars, x=en)
+        # initialfit = mod.eval(pars, x=en)
 
         out = mod.fit(pf, pars, x=en, weights = 1./dpf)
         old_p_value = p_value
@@ -1795,7 +1789,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     with open(stem+'.json', 'w') as jf:
         out.params.dump(jf, cls=NpEncoder)
 
-    return out, running_degree_pol-1 #(it is increase in the while after setting the degree)
+    return out, running_degree_pol-1  # (it is increase in the while after setting the degree)
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
@@ -1880,7 +1874,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         var_names = [tmp_var_names[i] for i in range(n_pars)]
         # print(var_names, len(var_names))
         explore.var_names = var_names
-        #TODO put it in json output and reconstruct
+        # TODO put it in json output and reconstruct
 
         json_dict = json.loads(json_string)
         if 'extra' in json_dict:
@@ -1959,7 +1953,6 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
 
             o_f_emcee.close()
 
-
         flatchain_fits= Table.from_pandas(explore.flatchain)
         if stem != '':
             json_dump_dict = json.loads(explore.params.dumps(cls=NpEncoder))
@@ -2004,7 +1997,7 @@ def  error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3, **kwargs):
                                 n_simul=n_simul, n_harms=n_harm, **kwargs)
 
 def get_error_from_simul(counts, counts_err, method, n_simul=100, use_poisson=True, background=None,
-                         background_error=None, trimmed_limits=0.0, **kwargs):
+                         background_error=None, trimmed_limits=0.15, **kwargs):
     '''
     :param counts: vector of input data
     :param counts_err: vector of input data errors
@@ -2277,7 +2270,7 @@ def get_fourier_coeff(pulse, n=2):
     phi = np.angle(ff[1:n+1])/2/np.pi
     return a, phi
 
-def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, trimmed_limits=0.0):
+def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, trimmed_limits=0.15):
     """ge uncertainty on Fourir coefficients
 
     Args:
