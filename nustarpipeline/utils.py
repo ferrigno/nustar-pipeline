@@ -1753,7 +1753,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         logger.info('poly_deg %d chi2 %f dof %d p-value %g p-value difference %g' % \
                      (running_degree_pol , out.chisqr, out.nfree, p_value, np.fabs(p_value - old_p_value)))
         running_degree_pol += 1
-        if running_degree_pol >7:
+        if running_degree_pol > 7 or (out.ndata - out.nfree) <= 1:
             logger.info('Reached maximum polynomial degree')
             break
 
