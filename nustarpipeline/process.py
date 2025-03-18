@@ -15,18 +15,25 @@ import yaml
 import numpy as np
 import matplotlib.pyplot as plt
 
+import papermill as pm 
+import json
+import shutil
+import re
+from datetime import datetime
 
 # file_handler = logging.FileHandler(filename='nustar_process_%s.log' % (strftime("%Y-%m-%dT%H:%M:%S", gmtime())))
 # stdout_handler = logging.StreamHandler(sys.stdout)
 # handlers = [stdout_handler, file_handler]
 #
 # logging.basicConfig(level=logging.INFO, format=' %(levelname)s - %(message)s', handlers=handlers)
-#[%(asctime)s] {%(filename)s:%(lineno)d}
+# [%(asctime)s] {%(filename)s:%(lineno)d}
 logger = logging.getLogger()
+
 
 def log_subprocess_output(pipe):
 	for line in iter(pipe.readline, b''): # b'\n'-separated lines
 		logging.info(line.decode()[0:-1])
+
 
 def get_latest_file(path, *paths):
 	'''
@@ -41,6 +48,7 @@ def get_latest_file(path, *paths):
 	_, filename = os.path.split(latest_file)
 	return filename
 
+
 def get_channel(e):
 	'''
 	gets the PI channel from energy scale
@@ -49,11 +57,12 @@ def get_channel(e):
 
 	return int((e-1.6)/0.04)
 
-def rate_filter(time, rate, drate, level_down=0, level_up = 1e10, quantile=0.8, make_plot=True, 
+
+def rate_filter(time, rate, drate, level_down=0, level_up=1e10, 
+                quantile=0.8, make_plot=True, 
                 far=1e-4, rate_label='rate', histo_bins=300, title=''):
 	'''
-rate_filter(self, typical_level=0.5, quantile=0.7,  make_plot=True, far=1e-3,
-                    tmin=0,tmax=1e12):
+rate_filter(typical_level, quantile,  make_plot, far, tmin, tmax):
 This function prepares cleaned events by apllying a standard filter eliminating bins with FAR < far
 This is useful if one want to eliminate a peculiar part of an observation.
 The filter is controlled in the following way:
@@ -62,25 +71,25 @@ The filter is controlled in the following way:
 It returns the limits and a handle to the figure (or None)
 	'''
 		
-	print(rate_filter.__doc__)
+	logger.info(rate_filter.__doc__)
 
 	f = None
 	cmap = plt.cm.magma
 	colors = iter(cmap(np.linspace(0, 1, 4)))
-	col1=next(colors)
-	col2=next(colors)
-	col3=next(colors)
-	#col4=next(colors)
-	
+	col1 = next(colors)
+	col2 = next(colors)
+	col3 = next(colors)
+
 	if make_plot:
-		f, axes = plt.subplots(1, 2, figsize=(6, 6*(5**.5 - 1)/2.), sharey=True, gridspec_kw={'wspace': 0.0, \
-									'width_ratios': [3,1]})
-		axes[0].errorbar(time/1e3, rate, yerr=drate, linestyle='none', color=col1, ecolor=col1, 
-												alpha=0.75)
+		f, axes = plt.subplots(1, 2, figsize=(6, 6*(5**.5 - 1)/2.), sharey=True, 
+                         gridspec_kw={'wspace': 0.0, 'width_ratios': [3, 1]})
+		axes[0].errorbar(time/1e3, rate, yerr=drate, linestyle='none', color=col1, 
+                   ecolor=col1, alpha=0.75)
 		axes[0].set_ylabel(rate_label)
 		axes[0].set_xlabel('Time [ks]')
-		n_hist, edges, patches = axes[1].hist(rate, bins=histo_bins, density=True, facecolor=col1,
-												alpha=0.75, orientation='horizontal')
+		n_hist, edges, patches = axes[1].hist(rate, bins=histo_bins, density=True, 
+                                        facecolor=col1, alpha=0.75, 
+                                        orientation='horizontal')
 		plt.suptitle(title)
 		
 	# x=(edges[0:-2]+edges[1:])/2
@@ -104,9 +113,13 @@ It returns the limits and a handle to the figure (or None)
 	
 	return limit_down, limit_up, f
 
-def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis.fits', 
-                    in_level_down=0, in_level_up = 1e10, quantile=0.8, plot_file_name=None, 
+
+def create_user_gti(time, in_rate, in_drate, lognormal=True, 
+                    gti_name='user_gtis.fits', 
+                    in_level_down=0, in_level_up=1e10, quantile=0.8, 
+                    plot_file_name=None, 
                     far=1e-4, histo_bins=300, time0=0, title=''):
+    
 	"""Creates user GTI based on hisogram of rates
 
 	Args:
@@ -131,9 +144,9 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 	from astropy.io import fits as pf
 
 	if plot_file_name is None:
-		make_plot=False
+		make_plot = False
 	else:
-		make_plot=True
+		make_plot = True
 
 	if lognormal:
 		mask = (in_rate > 0) & (np.isfinite(in_rate))
@@ -151,36 +164,43 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 		level_up = in_level_up
 
 	limit_down, limit_up, fig = rate_filter(time, rate, drate, 
-                                       level_down=level_down, 
-                                       level_up = level_up, 
-                                       quantile=quantile, 
-                                       make_plot=make_plot, 
-                                       far=far, rate_label=rate_label, histo_bins=histo_bins,
-									   title=title)
-    
-	new_gti = create_gti_from_condition(time, (rate > limit_down) & (rate < limit_up) )
+                                         level_down=level_down, 
+										 level_up=level_up, 
+										 quantile=quantile, 
+										 make_plot=make_plot, 
+										 far=far, rate_label=rate_label, 
+										 histo_bins=histo_bins,
+										 title=title)
+	if lognormal:
+		logger.info('Derived limits are %f %f' % (10**limit_down, 10**limit_up))
+	else:
+		logger.info('Derived limits are %f %f' % (limit_down, limit_up))
+	new_gti = create_gti_from_condition(time, (rate > limit_down) & 
+                                     (rate < limit_up))
+ 
+	logger.info('Derived %d GTIs' % new_gti.shape[0])
 
 	if make_plot:
 		ax = fig.axes[0]
-		start=new_gti[:,0]
-		stop=new_gti[:,1]
+		start = new_gti[:, 0]
+		stop = new_gti[:, 1]
 		cmap = plt.cm.magma
 		colors = cmap(np.linspace(0, 1, 4))
 		col4 = colors[2]
 		if time[0] < start[0]:
 			ax.axvspan(time[0]/1e3, start[0]/1e3, alpha=0.5, color=col4)
-			print(time[0]/1e3, start[0]/1e3,)
+			logger.debug(time[0]/1e3, start[0]/1e3,)
 		for ini, fin in zip(stop[0:-1], start[1:]):
 			ax.axvspan(ini/1e3, fin/1e3, alpha=0.5, color=col4)
-			print(ini/1e3, fin/1e3)
+			logger.debug(ini/1e3, fin/1e3)
 		if stop[-1] < time[-1]:
 			ax.axvspan(stop[-1]/1e3, time[-1]/1e3, alpha=0.5, color=col4)
-			print(stop[-1]/1e3, time[-1]/1e3)
+			logger.debug(stop[-1]/1e3, time[-1]/1e3)
 		fig.savefig(plot_file_name)
 
-	if len(new_gti.shape)>1:
-		start=new_gti[:,0]+time0
-		stop=new_gti[:,1]+time0
+	if len(new_gti.shape) > 1:
+		start = new_gti[:, 0]+time0
+		stop = new_gti[:, 1]+time0
 		c1 = pf.Column(name='START', format='D', unit='s', array=start)
 		c2 = pf.Column(name='STOP', format='D', unit='s', array=stop)
 		coldefs = pf.ColDefs([c1, c2])
@@ -190,8 +210,9 @@ def create_user_gti(time, in_rate, in_drate, lognormal=True, gti_name='user_gtis
 		logger.info('Written %s on disk' % gti_name)
 	else:
 		logger.warning('No GTI file written, as no GTIs are present')
-    
+
 	return new_gti.shape[0]
+
 
 def prepare_outdir(outdir):
 
@@ -208,9 +229,9 @@ def prepare_outdir(outdir):
 	if (not os.path.isdir(os.path.join(outdir, "pfiles"))):
 		os.makedirs(os.path.join(outdir, "pfiles"))
 
-	old_pfiles=os.environ["PFILES"]
-	tmp=old_pfiles.split(";")
-	sys_pfiles=tmp[-1]
+	old_pfiles = os.environ["PFILES"]
+	tmp = old_pfiles.split(";")
+	sys_pfiles = tmp[-1]
 
 	os.environ["PFILES"]=os.path.join(os.getcwd(),os.path.join(outdir, "pfiles"))+";"+sys_pfiles
 	logger.info("PFILES = "+os.environ["PFILES"])
@@ -218,8 +239,9 @@ def prepare_outdir(outdir):
 	# time_stamp=strftime("%Y-%m-%dT%H:%M:%S", gmtime())
 	# return outdir+"/logfile_"+time_stamp+".txt"
 
+
 def run(command):
-	#source $CALDB/software/tools/caldbinit.sh;
+	# source $CALDB/software/tools/caldbinit.sh;
 	true_command = 'export HEADASNOQUERY="";export HEADASPROMPT=/dev/nul;' + \
 		command
 	logger.info("------------------------------------------------------------------------------------------------\n")
@@ -233,9 +255,11 @@ def run(command):
 	logger.info("Command '%s' finished with exit value %d" % (command, ret_value))
 	return ret_value
 
+
 def get_data(obsid):
-	cmd="wget -q -nH --no-check-certificate --cut-dirs=6 -r -l0 -c -N -np -R 'index*' -erobots=off --retr-symlinks https://heasarc.gsfc.nasa.gov/FTP/nustar/data/obs/"+obsid[1:3]+"/"+obsid[0]+"/"+obsid+"/"
+	cmd = "wget -q -nH --no-check-certificate --cut-dirs=6 -r -l0 -c -N -np -R 'index*' -erobots=off --retr-symlinks https://heasarc.gsfc.nasa.gov/FTP/nustar/data/obs/"+obsid[1:3]+"/"+obsid[0]+"/"+obsid+"/"
 	return run(cmd)
+
 
 def extract_counts(img, nominal_y, nominal_x, pix_region):
 	
@@ -246,30 +270,31 @@ def extract_counts(img, nominal_y, nominal_x, pix_region):
 	# aperture = CircularAnnulus((nominal_x, nominal_y), r_in=pix_region, r_out=pix_region+1)
 
 	phot_table = aperture_photometry(img, aperture)
-	#print(phot_table)
+	# print(phot_table)
 	return phot_table['aperture_sum'].data[0]  # , aperture.area
 
-def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10., use_max_coord = False, n_bins=10, 
-						min_psf = 0.1, max_psf = 1.8, forced_r_pix = 0, back_offset = 2, make_plots=True):
+
+def prepare_region(unit, default_psf_arcsec=120., 
+                   criterion='95', times_min=10., 
+                   use_max_coord=False, n_bins=10, 
+                   min_psf=0.1, max_psf=1.8, 
+                   forced_r_pix=0, 
+                   back_offset=2, make_plots=True):
 	from astropy.io import fits as pf
 	from astropy.wcs import WCS
 	import numpy as np
-
 	import matplotlib.pyplot as plt
-
-	from photutils import CircularAperture
+	# from photutils import CircularAperture
 	from photutils import CircularAnnulus
 	from photutils import aperture_photometry
-
 	from astropy.visualization.mpl_normalize import ImageNormalize
 	from astropy.visualization import LogStretch
-
-	from IPython.display import Image
-	from IPython.display import display
+	# from IPython.display import Image
+	# from IPython.display import display
 
 	default_psf_deg = default_psf_arcsec / 3600.
 
-	filename='ima%s.fits' % unit
+	filename = 'ima%s.fits' % unit
 	f_header = pf.open(filename)
 	hdu = f_header[0]
 	my_wcs = WCS(hdu.header)
@@ -278,12 +303,11 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 	ra = hdu.header['RA_OBJ']
 	dec = hdu.header['DEC_OBJ']
 
+	# xscale = np.abs(hdu.header['CDELT1P'])
+	# yscale = np.abs(hdu.header['CDELT2P'])
 
-	xscale = np.abs(hdu.header['CDELT1P'])
-	yscale = np.abs(hdu.header['CDELT2P'])
-
-	xscale_wcs = np.abs(hdu.header['CDELT1'])
-	yscale_wcs = np.abs(hdu.header['CDELT2'])
+	# xscale_wcs = np.abs(hdu.header['CDELT1'])
+	# yscale_wcs = np.abs(hdu.header['CDELT2'])
 
 	ra_pnt = hdu.header['RA_PNT']
 	dec_pnt = hdu.header['DEC_PNT']
@@ -389,7 +413,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 		# ax_2[0].plot(r_back, c_back*r_back**2, color='red', label="background")
 		# ax_2[0].plot(r_back, real_psf_net, color='green', label="Net PSF")
 
-		#ax_2[0].set_title(self.target + ' ' + self.obs_id)
+		# ax_2[0].set_title(self.target + ' ' + self.obs_id)
 		ax_2[0].legend()
 
 		ax_2[1].plot(r_psf, norm_cum_sum, color='black', label="Cum PSF")
@@ -452,25 +476,25 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 	logger.info('Background reg. image coordinates are %f %f', back_x, back_y)
 	logger.info('Image shape is %d %s', image.shape[0], image.shape[1])
 	
-	x_bary=0.0
-	y_bary=0.0
-	min_y=10000
+	x_bary = 0.0
+	y_bary = 0.0
+	min_y = 10000
 	x_min_y = 0
-	min_x=10000
+	min_x = 10000
 	y_min_x = 0
-	max_x=0
+	max_x = 0
 	y_max_x = 0
-	max_y=0
+	max_y = 0
 	x_max_y = 0
 
 	count = 0
 	
 	for x in range(image.shape[0]):
 		for y in range(image.shape[1]):
-			if image[y,x]>0:
+			if image[y, x] > 0:
 				count += 1
-				x_bary+=1.0*x
-				y_bary+=1.0*y
+				x_bary += 1.0*x
+				y_bary += 1.0*y
 				if x < min_x:
 					min_x = x
 					y_min_x = y
@@ -484,24 +508,26 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 					max_y = y
 					x_max_y = x
 
-
-	x_bary/=count
-	y_bary/=count
+	x_bary /= count
+	y_bary /= count
 
 	logger.info('Image barycenter is %f %f', x_bary, y_bary)
-	logger.info('min_x %d , min_y %d , max_x %d . max_y %d' , min_x, min_y, max_x, max_y)
-	logger.info('y_min_x %d , x_min_y %d , y_max_x %d . x_max_y %d' , y_min_x, x_min_y, y_max_x, x_max_y)
+	logger.info('min_x %d , min_y %d , max_x %d . max_y %d', 
+             min_x, min_y, max_x, max_y)
+	logger.info('y_min_x %d , x_min_y %d , y_max_x %d . x_max_y %d', 
+             y_min_x, x_min_y, y_max_x, x_max_y)
 
-	vertexes = [ (min_x, y_min_x), (x_max_y, max_y) , (max_x, y_max_x) , (x_min_y, min_y) ] 
+	vertexes = [(min_x, y_min_x), (x_max_y, max_y), 
+             (max_x, y_max_x), (x_min_y, min_y)] 
 
 	vertex_distances = []
 
-	for i, (x,y) in enumerate(vertexes):
-		vertex_distances.append(np.sqrt( (x - nominal_x)**2 + (y - nominal_y)**2 ))
+	for i, (x, y) in enumerate(vertexes):
+		vertex_distances.append(np.sqrt((x - nominal_x)**2 + (y - nominal_y)**2))
 		logger.info('Vertex %d %d %d %f', i, x, y, vertex_distances[-1])
 		if make_plots:
-			ax.scatter(x,y, s=40, marker='+', color='cyan')
-			ax.text(x,y, '%d %.1f %.1f' %(i,x,y), color='white')
+			ax.scatter(x, y, s=40, marker='+', color='cyan')
+			ax.text(x, y, '%d %.1f %.1f' % (i, x, y), color='white')
 
 	src_vertex = np.argmin(vertex_distances)
 	logger.info('src_vertex %d', src_vertex)
@@ -515,8 +541,9 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 
 	# m = ( ) / ( )
 	# logger.info('m %f' , m )
-	alpha = np.arctan2( vertexes[src_vertex][1] - vertexes[back_vertex][1],  vertexes[src_vertex][0] - vertexes[back_vertex][0])
-	logger.info('alpha %f' % (alpha *180 / np.pi))
+	alpha = np.arctan2(vertexes[src_vertex][1] - vertexes[back_vertex][1],  
+                    vertexes[src_vertex][0] - vertexes[back_vertex][0])
+	logger.info('alpha %f' % (alpha*180 / np.pi))
 
 	back_x = vertexes[back_vertex][0] + np.cos(alpha) * pix_region * (np.sqrt(2)+0.1)
 	back_y = vertexes[back_vertex][1] + np.sin(alpha) * pix_region * (np.sqrt(2)+0.1)
@@ -538,6 +565,7 @@ def prepare_region(unit, default_psf_arcsec=120., criterion='95', times_min=10.,
 	ra_back, dec_back = my_wcs.all_pix2world(back_x,back_y, 0)
 
 	return ra, dec, r_max_arcsec, ra_back, dec_back
+
 
 def write_region(fname, ra, dec, src_flag, ra_back=-1, dec_back=-1, radius=120):
 	ff = open(fname, 'w')
@@ -580,6 +608,7 @@ def get_src_from_obsid(obsid, repository_path=os.environ['HOME'] + '/NUSTAR/Repo
 	logger.debug('Found source ' + src)
 	return src, ra, dec
 
+
 def prepare_folder_from_obsid(oo, output_base_folder='.'):
 	'''
 	Prepare a folder to process data
@@ -617,12 +646,14 @@ def prepare_folder_from_obsid(oo, output_base_folder='.'):
 	print("Processed " + src + ' with obsid ' + oo)
 
 
-
-def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, region_flag=False,
+def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
+                 region_flag=False,
 				 spec_flag=False, lc_flag=False,
-				 no_ds9_flag=False, ra_back=-1, dec_back=-1, radius=120, write_baryevtfile_flag=False,
+				 no_ds9_flag=False, ra_back=-1, dec_back=-1, radius=120, 
+     			 write_baryevtfile_flag=False,
 				 filter_evt_flag=False, user_gti_file='none',
-				 repository_location=os.environ['HOME'] + '/NUSTAR/Repository', t_bin=100., e_min=3., e_max=30., criterion='95',
+				 repository_location=os.environ['HOME'] + '/NUSTAR/Repository',
+     			 t_bin=100., e_min=3., e_max=30., criterion='95',
 				 J_A=None, J_B=None):
 	'''
 
@@ -652,7 +683,8 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 	:return: zero
 	'''
 	if (not os.path.isdir(repository_location + "/" + obsid)):
-		logger.error("The obsid you specified (" + obsid + ") does not exist in the repository " + repository_location)
+		logger.error("The obsid you specified (" + obsid 
+               + ") does not exist in the repository " + repository_location)
 		return 1
 
 	logger.info("Processing OBSID %s for RA=%f Dec=%f with outdir base %s" % (obsid, ra_src, dec_src, outdir_base))
@@ -668,7 +700,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		# logfile_name =
 		prepare_outdir(outdir_pipeline)
 		# logfile = open(logfile_name, 'w')
-		#print("writing output to log file: %s" % logfile_name)
+		# print("writing output to log file: %s" % logfile_name)
 
 		cmd = "nupipeline indir=" + repository_location + "/" + obsid + " steminputs=nu" + obsid + " obsmode=Science outdir=" + outdir_pipeline
 
@@ -736,8 +768,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		if (not os.path.isfile(bkg_regionB)):
 			write_region(bkg_regionB, ra_src, dec_src, False, ra_back=ra_backB, dec_back=dec_backB, radius=r_max_arcsecB)
 
-
-		if no_ds9_flag==False:
+		if no_ds9_flag is False:
 			logger.info("Please check the regions for FPMA")
 			cmd = "ds9 -scale log " + outdir_pipeline + "/imaA.fits -regions " + src_regionA + " -regions " + bkg_regionA
 			run(cmd)
@@ -745,7 +776,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 			cmd = "ds9 -scale log " + outdir_pipeline + "/imaB.fits -regions " + src_regionB + " -regions " + bkg_regionB
 			run(cmd)
 
-			#logger.info("Have you checked properly the region files?(y/Y will continue the processing any other key stop it)")
+			# logger.info("Have you checked properly the region files?(y/Y will continue the processing any other key stop it)")
 			logger.warning("We ask to rerun the analysis disabling the ds9 iteractive command with which you have checked the region files")
 			# ans = input("Please enter the key: ...")
 			# if (not (ans == 'y')) and (not (ans == 'Y')):
@@ -758,7 +789,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 
 			if J_A is None or J_B is None:
 				logger.warning('We need a JS9 display for FPMA and FPMB to check regions and events, leave ds9_flag=False to use ds9')	
-				#raise RuntimeError('We need a JS9 display for FPMA and FPMB to check regions and events, leave ds9_flag=False to use ds9')
+				# raise RuntimeError('We need a JS9 display for FPMA and FPMB to check regions and events, leave ds9_flag=False to use ds9')
 				return 0
 			J_A.Load(outdir_pipeline + "/imaA.fits")
 			J_A.LoadRegions(src_regionA)
@@ -788,7 +819,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		# logfile = open(logfile_name, 'w')
 		# logger.info("writing output to log file: %s" % logfile_name)
 
-		##searh clock file
+		# searh clock file
 		latest_clock = get_latest_file(repository_location + "/clock/*")
 
 		ch_min = get_channel(e_min)
@@ -796,11 +827,10 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		logger.info("Energy scale E = Channel Number * 0.04 keV + 1.6 keV\n")
 		logger.info("E_min=%f E_max=%f t_bin=%f ch_min=%d ch_max=%d\n" % (e_min, e_max, t_bin, ch_min, ch_max))
 
-
-		if ((not os.path.isfile(outdir_base + "_spec/sourceA.reg")) or \
-				(not os.path.isfile(outdir_base + "_spec/sourceB.reg")) or \
-				(not os.path.isfile(outdir_base + "_spec/backgroundA.reg")) or \
-				(not os.path.isfile(outdir_base + "_spec/backgroundB.reg")) ):
+		if ((not os.path.isfile(outdir_base + "_spec/sourceA.reg")) or 
+				(not os.path.isfile(outdir_base + "_spec/sourceB.reg")) or 
+				(not os.path.isfile(outdir_base + "_spec/backgroundA.reg")) or 
+				(not os.path.isfile(outdir_base + "_spec/backgroundB.reg"))):
 			raise RuntimeError('You need to have region files in %s_spec make them with the option region_flag' % outdir_base)
 
 		src_region = outdir + "/sourceA.reg"
@@ -898,7 +928,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 				outdir_pipeline))
 			return 1
 		outdir = outdir_base + "_spec"
-		#logfile_name = \
+		# logfile_name = \
 		prepare_outdir(outdir)
 
 		src_regionA = outdir + "/sourceA.reg"
@@ -906,9 +936,9 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		bkg_regionA = outdir + "/backgroundA.reg"
 		bkg_regionB = outdir + "/backgroundB.reg"
 
-		if ((not os.path.isfile(src_regionA)) or \
-				(not os.path.isfile(src_regionB)) or \
-				(not os.path.isfile(bkg_regionA)) or \
+		if ((not os.path.isfile(src_regionA)) or
+				(not os.path.isfile(src_regionB)) or
+				(not os.path.isfile(bkg_regionA)) or
 				(not os.path.isfile(bkg_regionB))):
 			raise RuntimeError('You need to have region files in %s make them with the option region_flag' % outdir)
 
@@ -939,36 +969,31 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False, regio
 		cmd = "optimal_binning.py " + outdir + "/FPMB_sr.pha -b " + outdir + "/FPMB_bk.pha -r " + outdir + "/FPMB_sr.rmf -a " + outdir + "/FPMB_sr.arf -e 3 -E 78"
 		run(cmd)
 
-		#logfile.close()
 	return 0
 
-import papermill as pm 
-import json
-import shutil
-import re
-from datetime import datetime
 
-#This is incomplete, it was reimplemented in data_manipulation
+# This is incomplete, it was reimplemented in data_manipulation
 def get_parameter_dict(nb_fname):
-    master_nb_parameters = {}
-    if os.path.isfile(nb_fname):
-        for kk, ii in pm.inspect_notebook(nb_fname).items():
-            #print(ii['default'])
-            value = ii['default']
-            inferred_type = ii['inferred_type_name']
-            if inferred_type == 'str':
-                real_value = value.replace('\'','')
-            elif inferred_type == 'bool':
-                if value == 'False':
-                    real_value = False
-                else:
-                    real_value = True
-                #real_value = gettype(inferred_type)(value)
-            else:
-                real_value = json.loads(value)
-            #print(value, real_value)
-            master_nb_parameters.update({kk:real_value})
-    return master_nb_parameters
+	master_nb_parameters = {}
+	if os.path.isfile(nb_fname):
+		for kk, ii in pm.inspect_notebook(nb_fname).items():
+			# print(ii['default'])
+			value = ii['default']
+			inferred_type = ii['inferred_type_name']
+			if inferred_type == 'str':
+				real_value = value.replace('\'', '')
+			elif inferred_type == 'bool':
+				if value == 'False':
+					real_value = False
+				else:
+					real_value = True
+				# real_value = gettype(inferred_type)(value)
+			else:
+				real_value = json.loads(value)
+			# print(value, real_value)
+			master_nb_parameters.update({kk: real_value})
+	return master_nb_parameters
+
 
 def get_last_file(pattern="*/*.ipynb", exclude_output_pattern=True):
 	# get list of files that matches pattern
@@ -985,6 +1010,7 @@ def get_last_file(pattern="*/*.ipynb", exclude_output_pattern=True):
 
 	print("Most recent file matching {}: {}".format(pattern,lastfile))
 	return lastfile
+
 
 def process_notebook():
 	help = sys.argv[0] + '\n'
@@ -1008,7 +1034,6 @@ def process_notebook():
 	parser.add_argument('--rerun_nustar_pipeline', help="If running the nustar pipeline to extract events", action='store_true')
 	parser.add_argument('--do_not_read_values', help="if NOT reading existing values in modelling", action='store_true')
 
-
 	if len(sys.argv) == 1:
 		parser.print_help()
 		print(help)
@@ -1021,7 +1046,7 @@ def process_notebook():
 		logger.error("The obsid location you specified does not exist "+obsid)
 		return 1
 
-	#os.chdir(obsid)
+	# os.chdir(obsid)
 
 	# if not os.path.isdir(obsid+'/obs_pipeline'):
 	# 	print(obsid + ' has not been processed, return quietly')
@@ -1115,7 +1140,6 @@ def process_notebook():
 				cwd=cwd
 			)	
 		
-
 	return nb_mosaics_execution
 	
 
@@ -1201,6 +1225,7 @@ def process():
 	if out != 0:
 		sys.exit(out)
 
+
 def script_data():
 	help = "get_data.py OBSID\n"
 
@@ -1213,6 +1238,7 @@ def script_data():
 	from nustarpipeline import process
 
 	process.get_data(obsid)
+
 
 def standard_processing_after_regions():
 	# Not a completely general tool, specific for a project
@@ -1258,7 +1284,7 @@ def standard_processing_after_regions():
 
 	try:
 		os.chdir(my_path)
-	except:
+	except Exception:
 		raise FileExistsError("The folder %s does not exist" % my_path)
 
 	import yaml
@@ -1266,7 +1292,7 @@ def standard_processing_after_regions():
 	try:
 		with open('observation.yml', 'r') as outfile:
 			src_dict = yaml.load(outfile, Loader=yaml.FullLoader)
-	except:
+	except Exception:
 		raise FileExistsError("The file observation.yams does not exist in  %s" % my_path)
 
 	print(src_dict)
@@ -1277,9 +1303,9 @@ def standard_processing_after_regions():
 	ra_src = src_dict['RA']
 	dec_src = src_dict['DEC']
 
-	if ((not os.path.isfile(outdir_base + "_spec/sourceA.reg")) or \
-			(not os.path.isfile(outdir_base + "_spec/sourceB.reg")) or \
-			(not os.path.isfile(outdir_base + "_spec/backgroundA.reg")) or \
+	if ((not os.path.isfile(outdir_base + "_spec/sourceA.reg")) or
+			(not os.path.isfile(outdir_base + "_spec/sourceB.reg")) or
+			(not os.path.isfile(outdir_base + "_spec/backgroundA.reg")) or
 			(not os.path.isfile(outdir_base + "_spec/backgroundB.reg"))):
 		raise FileExistsError(
 			'You need to have region files in %s_spec make them with the option region_flag' % outdir_base)
@@ -1297,18 +1323,23 @@ def standard_processing_after_regions():
 			cmd += ' %s_lc/*.%s' % (outdir_base, ee)
 		process.run(cmd)
 
-	process.wrap_process(obsid, ra_src, dec_src, outdir_base,  spec_flag=True, repository_location=repository)
+	process.wrap_process(obsid, ra_src, dec_src, outdir_base,  spec_flag=True, 
+                      repository_location=repository)
 
-	process.wrap_process(obsid, ra_src, dec_src, outdir_base, lc_flag=True, t_bin=t_bin, e_min=e_min, e_max=e_med,
-						 repository_location=repository)
+	process.wrap_process(obsid, ra_src, dec_src, outdir_base, lc_flag=True, 
+                      t_bin=t_bin, e_min=e_min, e_max=e_med,
+                      repository_location=repository)
 
-	process.wrap_process(obsid, ra_src, dec_src, outdir_base, lc_flag=True, t_bin=t_bin, e_min=e_med,
-						 e_max=e_max, write_baryevtfile_flag=True, filter_evt_flag=True,
-						 repository_location=repository)
+	process.wrap_process(obsid, ra_src, dec_src, outdir_base, lc_flag=True, 
+                      t_bin=t_bin, e_min=e_med,
+                      e_max=e_max, write_baryevtfile_flag=True, 
+                      filter_evt_flag=True,
+					  repository_location=repository)
 
 	os.chdir(outdir_base+'_spec/')
 	utils.make_basic_fit()
 	os.chdir('..')
+
 
 if __name__ == "__main__":
 	standard_processing_after_regions()
