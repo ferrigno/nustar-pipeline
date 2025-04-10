@@ -2,6 +2,7 @@ import logging
 import numpy as np
 import os
 import re
+import json
 
 logger = logging.getLogger('')
 
@@ -113,6 +114,7 @@ def get_target_coords_extern(input_name):
     logger.info("Coordinates for %s are RA=%.4f, Dec=%.4f" % (name, c.ra.deg[0], c.dec.deg[0]))
 
     return c.ra.deg[0], c.dec.deg[0]
+
 
 def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
     """reformats the mcmc results to be used as
@@ -455,13 +457,17 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
             string: a latex-formatted string to be inserted in a table
     """    
     import pyxmmsas as pysas
+    
     def expo2html(x):
         return x.replace('$\\times', '&times;').replace('^{', '<sup>').replace('}$', '</sup>')
+    
     if os.path.isfile(fname2):
         with open(fname2) as in_fi:
-            freq_result=json.load(in_fi)
-        x = freq_result['freq']
-        dx = freq_result['nudot']
+            freq_result = json.load(in_fi)
+        if 'freq' not in freq_result:
+            logger.warning(fname2 + ' does not contain the frequency result')
+        x = freq_result.get('freq', [1.0, 1.0, 1.0])
+        dx = freq_result.get('nudot', [1.0, 1.0, 1.0])
 
         if frequency:
             if raw:
@@ -498,9 +504,6 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
                     return (par_name + ' & ' + format_str % ff[0] +' & $\\pm$ ' + format_str % ff[2] + expo + ' & ' + unit, 
                         par_name_2 + ' & ' + format_str_2 % dff[0] +' & $\\pm$ ' + format_str_2 % dff[2] + expo_2 + ' & ' + unit_2)
 
-                
-
-
     if os.path.isfile(fname) is False:
         raise FileExistsError(fname + ' does not exist, run the epoch foldding first')   
     x = np.loadtxt(fname, dtype=np.double)
@@ -524,7 +527,6 @@ def get_period_formatted(fname='obs_lc/ef_pipe_res.dat', raw=False, frequency=Fa
             else:
                 return format_str % x[4] + ' & $\\pm$ ' + format_str % x[5]
 
-import json
 
 class NpEncoder(json.JSONEncoder):
     def default(self, obj):
@@ -647,7 +649,6 @@ def default_get_unit_html(par, kk, ff, par_name, flux_norm=1e10):
         unit = 'Hz s<sup>-1</sup>$'
     if 'pdot' == par:
         unit = 's s<sup>-1</sup>$'
-    
     
     #print(np.log10(ff[0]))
     if float(ff[0]) != 0.0:
