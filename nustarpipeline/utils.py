@@ -8,6 +8,7 @@ import shutil
 import re
 from scipy.stats.mstats import trimmed_mean, trimmed_std
 from subprocess import Popen, PIPE, STDOUT
+from scipy.stats import norm
 
 from .data_manipulation import *
 from .plotting import *
@@ -23,6 +24,54 @@ shell_cmd = 'timingsuite <timing_cmd.txt'
 
 logger = logging.getLogger('')
 
+default_trimmed_limit = 0.15
+default_trimmed_correction = 1.7973
+
+
+def get_trimmed_correction(alpha=(default_trimmed_limit, default_trimmed_limit)):
+    
+    if alpha[0] == default_trimmed_limit and alpha[1] == default_trimmed_limit:
+        return default_trimmed_correction
+    
+    a = norm.ppf(alpha[0])
+    b = norm.ppf(1 - alpha[1])
+
+    Z = norm.cdf(b) - norm.cdf(a)
+    phi_a = norm.pdf(a)
+    phi_b = norm.pdf(b)
+
+    mean_trimmed = (phi_a - phi_b) / Z
+    variance_trimmed = 1 + (a * phi_a - b * phi_b) / Z - mean_trimmed**2
+
+    return 1. / np.sqrt(variance_trimmed)
+
+
+def corrected_trimmed_std(x, axis=0, limits=(default_trimmed_limit, 
+                                             default_trimmed_limit), 
+                          relative=True):
+    """
+    Calculate the trimmed standard deviation of a dataset, correcting for the bias introduced by trimming.
+    The correction is based on the assumption that the data follows a normal distribution.
+
+    Parameters:
+        x (array-like): Input data.
+        alpha (float): Proportion of data to trim from each end. Default is 0.15.
+
+    Returns:
+        float: Corrected trimmed standard deviation.
+    """
+    if len(x) < 2:
+        return np.nan
+
+    # Calculate the trimmed mean and standard deviation
+    std = trimmed_std(x, limits=limits, axis=axis, relative=relative)
+
+    # Calculate the correction factor
+    correction_factor = get_trimmed_correction(limits)
+
+    # Apply the correction
+    return std * correction_factor
+
 
 def log_subprocess_output(pipe):
     for line in iter(pipe.readline, b''): # b'\n'-separated lines
@@ -33,7 +82,8 @@ def run(cmd=shell_cmd):
     logger.info("------------------------------------------------------------------------------------------------\n")
     logger.info("**** running %s ****\n" % cmd)
     #out=subprocess.call(cmd, stdout=logger, stderr=logger, shell=True)
-    process = Popen('export DYLD_LIBRARY_PATH=$HEADAS/lib;'+cmd, stdout=PIPE, stderr=STDOUT, shell=True)
+    process = Popen('export DYLD_LIBRARY_PATH=$HEADAS/lib;'+cmd, stdout=PIPE, 
+                    stderr=STDOUT, shell=True)
     with process.stdout:
         log_subprocess_output(process.stdout)
     out = process.wait()  # 0 means success
