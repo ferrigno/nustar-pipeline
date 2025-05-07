@@ -24,8 +24,8 @@ shell_cmd = 'timingsuite <timing_cmd.txt'
 
 logger = logging.getLogger('')
 
-default_trimmed_limit = 0.15
-default_trimmed_correction = 1.7973
+default_trimmed_limit = 0.05
+default_trimmed_correction = 1.2669
 
 
 def get_trimmed_correction(alpha=(default_trimmed_limit, default_trimmed_limit)):
@@ -2091,7 +2091,8 @@ def error_from_simul_rms(counts, counts_err, n_simul=100, n_harm=3, **kwargs):
 
 def get_error_from_simul(counts, counts_err, method, n_simul=100, 
                          use_poisson=True, background=None,
-                         background_error=None, trimmed_limits=0.15, **kwargs):
+                         background_error=None, 
+                         trimmed_limits=default_trimmed_limit, **kwargs):
     '''
     :param counts: vector of input data
     :param counts_err: vector of input data errors
@@ -2364,7 +2365,8 @@ def get_fourier_coeff(pulse, n=2):
     phi = np.angle(ff[1:n+1])/2/np.pi
     return a, phi
 
-def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, trimmed_limits=0.15):
+def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False, n=2, debug=False, margin=0.1, 
+                            trimmed_limits=default_trimmed_limit):
     """ge uncertainty on Fourir coefficients
 
     Args:
@@ -2375,7 +2377,7 @@ def get_fourier_coeff_error( counts, counts_err, n_simul=1000, use_poisson=False
         n (int, optional): how many harmnonics. Defaults to 2.
         debug (bool, optional): If making debug plots. Defaults to False.
         margin (float, optional): option for the phase alignement, see phase_align. Defaults to 0.1.
-	trimmed_limits: when computing a trimmed standard deviation, this value (in percentage) removes both the highest and the lowest values from the simulated sample. Default is 0.0
+	trimmed_limits: when computing a trimmed standard deviation, this value (in percentage) removes both the highest and the lowest values from the simulated sample. Default is 0.05
 
     Returns:
         two numpy arrays: uncertainties on amplitudes and phases
@@ -2631,7 +2633,7 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
     return lag, np.array(correlation)
 
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100,
-			    trimlowlimit=0.1, trimhighlimit=0.1,
+			    trimlowlimit=default_trimmed_limit, trimhighlimit=default_trimmed_limit,
                             use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
                             margin=0.1, debug_indexes=[], distance_factor=1.5,
                             read=False, output_file=None):
