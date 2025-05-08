@@ -62,12 +62,16 @@ def corrected_trimmed_std(x, axis=0, limits=(default_trimmed_limit,
     """
     if len(x) < 2:
         return np.nan
+    
+    if limits[0] <= 0 or limits[1] <= 0:
+        std = np.std(x, axis=axis)
+        correction_factor = 1.0
+    else:
+        # Calculate the trimmed mean and standard deviation
+        std = trimmed_std(x, limits=limits, axis=axis, relative=relative)
 
-    # Calculate the trimmed mean and standard deviation
-    std = trimmed_std(x, limits=limits, axis=axis, relative=relative)
-
-    # Calculate the correction factor
-    correction_factor = get_trimmed_correction(limits)
+        # Calculate the correction factor
+        correction_factor = get_trimmed_correction(limits)
 
     # Apply the correction
     return std * correction_factor
