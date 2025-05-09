@@ -55,7 +55,7 @@ def corrected_trimmed_std(x, axis=0, limits=(default_trimmed_limit,
 
     Parameters:
         x (array-like): Input data.
-        alpha (float): Proportion of data to trim from each end. Default is 0.15.
+        alpha (float): Proportion of data to trim from each end. Default is 0.05.
 
     Returns:
         float: Corrected trimmed standard deviation.
