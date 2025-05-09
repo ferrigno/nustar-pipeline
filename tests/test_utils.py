@@ -3,14 +3,38 @@ import numpy as np
 import os
 import nustarpipeline.utils as u
 import warnings
-mylocation=os.getcwd()
+mylocation = os.getcwd()
 data_folder = os.path.join(mylocation, 'data_tests/')
 # All tests for the utils.py
 # In order to test only a specific function: pytest test_mod.py::test_func
 
+
+# =======================================
+# utils.corrected_trimmed_std pytest
+@pytest.mark.parametrize('trim_fraction', 0.05)
+def test_corrected_trimmed_std(trim_fraction):
+    from scipy.stats.mstats import trimmed_std
+    # Generate 1000 random numbers from a normal (Gaussian) distribution
+    data = np.random.normal(loc=0, scale=1, size=1000)
+    # Standard deviation (population std by default)
+    std_dev = np.std(data)
+
+    # Trimmed standard deviation: exclude 10% of the lowest and highest values
+    trimmed_std_dev = trimmed_std(data,
+                                  limits=(trim_fraction,
+                                          trim_fraction))
+    corrected_trimmed_std = u.corrected_trimmed_std(data,
+                                                    limits=(trim_fraction,
+                                                            trim_fraction))
+    # Check if the trimmed standard deviation is close to the expected value
+    print(f"Standard deviation: {std_dev:.4f}")
+    print(f"Trimmed standard deviation: {trimmed_std_dev:.4f}")
+    print(f"Corrected trimmed standard deviation: {corrected_trimmed_std:.4f}")
+    assert np.isclose(std_dev, corrected_trimmed_std, rtol=1e-1)
+
+
 # =======================================
 # utils.find_sudden_changes pytest
-
 def read_data_for_find_sudden_changes(data_file):
     e,de,y,dy = np.genfromtxt(
         data_file, dtype = 'float', usecols = (0,1,2,3), skip_header = 1, delimiter = ' ',unpack = True

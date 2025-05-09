@@ -109,11 +109,22 @@ def get_target_coords_extern(input_name):
 
     name = input_name
     simbad = Simbad.query_object(name)
-    c = SkyCoord(simbad['RA'], simbad['DEC'], unit=[u.hour, u.deg])
-    c.fk5
-    logger.info("Coordinates for %s are RA=%.4f, Dec=%.4f" % (name, c.ra.deg[0], c.dec.deg[0]))
+    if simbad is not None and 'RA' in simbad.colnames:
+        coord = SkyCoord(simbad['RA'][0], simbad['DEC'][0],
+                        unit=[u.hour, u.deg])
+    elif simbad is not None and 'ra' in simbad.colnames:
+        coord = SkyCoord(simbad['ra'][0], simbad['dec'][0],
+                        unit=[u.deg, u.deg])
+    else:
+        logger.warning(f'Warning: Simbad could not resolve the object {input_name}. Returning None')
+        return None
 
-    return c.ra.deg[0], c.dec.deg[0]
+    # coord = coord.fk5 # Probably does not change anything, as the coord is already in the fk5 system
+
+    logger.info("Coordinates for %s are RA=%.4f, Dec=%.4f" % (name, coord.ra.deg, coord.dec.deg))
+
+    return coord.ra.deg, coord.dec.deg
+
 
 
 def lmfit_chain_to_dict(dict_name, my_chain, high_part = False, cstat_obj=None):
