@@ -15,7 +15,7 @@ with open('README.md', 'r') as f:
 setup(
     description="nustar-pipeline",
     long_description=long_description,
-    version='0.2.25',
+    version='0.2.26',
     include_package_data=True,
     install_requires=install_requires,  # Manually handle dependencies
 )
