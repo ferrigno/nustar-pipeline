@@ -190,11 +190,11 @@ list_evt.txt
 ef_pipe
 n
 %d
-
+%g
 %f
 %f
 1
-%f
+%g
 '''
 
 efold_orbit_cmd = '''14
@@ -206,11 +206,11 @@ ef_pipe
 y
 %s
 %d
-
+%g
 %f
 %f
 1
-%f
+%g
 '''
 
 
@@ -218,6 +218,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
                         unit='A',
                         orbitfile=None,
                         actual_search=True,
+                        t_ref=0.0,
                         nudot=0.0):
     """It finds the spin frequency using epoch folding
 
@@ -232,6 +233,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
         actual_search (bool, optional): If true it will run the epoch folding,
                                         if false it will read the output of aprevious search stored in the file ef_pipe_res.dat.
                                         Defaults to True.
+        t_ref (float, optional): reference time for folding. Defaults to 0.0.
         nudot (float, optional): frequency derivative. Defaults to 0.
 
     Raises:
@@ -245,19 +247,20 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
         with open('list_evt.txt', 'w') as ff:
             if unit == 'AB':
                 ff.write('sourceA.evt\n')
-                ff.write('sourceB.evt\n')
+                ff.write('sourceB.evt')
             else:
                 ff.write('source%s.evt' % unit)
 
         with open('timing_cmd.txt', 'w') as ff:
             if orbitfile is None:
-                ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max, nudot))
+                ff.write(efold_cmd % (min_en, max_en, n_bins, t_ref, nu_min, 
+                                      nu_max, nudot))
             else:
                 if not os.path.isfile(orbitfile):
                     raise FileExistsError('File %s does not exist' % orbitfile)
 
                 ff.write(efold_orbit_cmd % (min_en, max_en, orbitfile, n_bins, 
-                                            nu_min, nu_max, nudot))
+                                            t_ref, nu_min, nu_max, nudot))
 
         run()
 
