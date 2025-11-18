@@ -226,7 +226,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
         min_en (float, optional): the minimum energy of events to be used. Defaults to 3 keV.
         max_en (float, optional):  the maximum energy of events to be used.. Defaults to 20 keV.
         n_bins (int, optional): number of pulse bins to use. Defaults to 32.
-        unit (str, optional): the NuSTAR unit to use. Defaults to 'A'.
+        unit (str, optional): the NuSTAR unit to use. Defaults to 'A'. Possible 'A'b or 'B' or 'AB'.
         orbitfile (str, optional): The orbit file for correction. Defaults to None.
         actual_search (bool, optional): If true it will run the epoch folding,
                                         if false it will read the output of aprevious search stored in the file ef_pipe_res.dat.
@@ -241,6 +241,10 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
 
     if actual_search:
         with open('list_evt.txt', 'w') as ff:
+            if unit == 'AB':
+                ff.write('sourceA.evt\n')
+                ff.write('sourceB.evt\n')
+            else:
             ff.write('source%s.evt' % unit)
 
         with open('timing_cmd.txt', 'w') as ff:
@@ -634,8 +638,8 @@ def read_one_matrix(kind, unit, background_difference_limit=-1, nbins=None, use_
     if background_difference_limit < 0:
         t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA = \
             pad_matrices_with_zeros(t_minA, t_maxA, ptA, dptA, t_minAb, t_maxAb, ptbA, dptbA)
-        #print("Padding in reading one matrix ", ptA.shape, ptbA.shape)
-        #print(t_minA.shape, t_minAb.shape)
+        # print("Padding in reading one matrix ", ptA.shape, ptbA.shape)
+        # print(t_minA.shape, t_minAb.shape)
         if subtract_background:
             ptA -= ptbA
             dptA = np.sqrt(dptbA ** 2 + dptA ** 2)

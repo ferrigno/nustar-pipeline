@@ -430,7 +430,7 @@ def prepare_region(unit, default_psf_arcsec=120.,
 	critical_surface_brightness = np.min(c_net) * times_min
 	ind_95 = int(np.argmin(np.abs(c_net[0:last_ind] - critical_surface_brightness)) + delta_r / 2)
 	for i in range(0,last_ind):
-		print(c_net[i], critical_surface_brightness, c_net[i] -critical_surface_brightness)
+		print(c_net[i], critical_surface_brightness, c_net[i] - critical_surface_brightness)
 	if ind_95 >= len(r_psf):
 		ind_95 = len(r_psf) - 1
 
@@ -562,7 +562,7 @@ def prepare_region(unit, default_psf_arcsec=120.,
 		fig2.savefig('EnclosureGraph_%s.png' % unit)
 	
 	r_max_arcsec = r_max * scale_matrix[1, 1] * 3600.
-	ra_back, dec_back = my_wcs.all_pix2world(back_x,back_y, 0)
+	ra_back, dec_back = my_wcs.all_pix2world(back_x, back_y, 0)
 
 	return ra, dec, r_max_arcsec, ra_back, dec_back
 
