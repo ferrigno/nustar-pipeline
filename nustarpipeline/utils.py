@@ -194,7 +194,7 @@ n
 %f
 %f
 1
-0
+%f
 '''
 
 efold_orbit_cmd = '''14
@@ -210,14 +210,15 @@ y
 %f
 %f
 1
-0
+%f
 '''
 
 
 def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, 
                         unit='A',
                         orbitfile=None,
-                        actual_search=True):
+                        actual_search=True,
+                        nudot=0.0):
     """It finds the spin frequency using epoch folding
 
     Args:
@@ -231,6 +232,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
         actual_search (bool, optional): If true it will run the epoch folding,
                                         if false it will read the output of aprevious search stored in the file ef_pipe_res.dat.
                                         Defaults to True.
+        nudot (float, optional): frequency derivative. Defaults to 0.
 
     Raises:
         FileExistsError: FileExistsError in case the orbit file is given but not found
@@ -245,17 +247,17 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
                 ff.write('sourceA.evt\n')
                 ff.write('sourceB.evt\n')
             else:
-            ff.write('source%s.evt' % unit)
+                ff.write('source%s.evt' % unit)
 
         with open('timing_cmd.txt', 'w') as ff:
             if orbitfile is None:
-                ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max))
+                ff.write(efold_cmd % (min_en, max_en, n_bins, nu_min, nu_max, nudot))
             else:
                 if not os.path.isfile(orbitfile):
                     raise FileExistsError('File %s does not exist' % orbitfile)
 
                 ff.write(efold_orbit_cmd % (min_en, max_en, orbitfile, n_bins, 
-                                            nu_min, nu_max))
+                                            nu_min, nu_max, nudot))
 
         run()
 
