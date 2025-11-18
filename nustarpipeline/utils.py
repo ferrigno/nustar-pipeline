@@ -227,7 +227,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
         min_en (float, optional): the minimum energy of events to be used. Defaults to 3 keV.
         max_en (float, optional):  the maximum energy of events to be used.. Defaults to 20 keV.
         n_bins (int, optional): number of pulse bins to use. Defaults to 32.
-        unit (str, optional): the NuSTAR unit to use. Defaults to 'A'. Possible 'A'b or 'B' or 'AB'.
+        unit (str, optional): the NuSTAR unit to use. Defaults to 'A'. Possible 'A' or 'B' or 'AB'.
         orbitfile (str, optional): The orbit file for correction. Defaults to None.
         actual_search (bool, optional): If true it will run the epoch folding,
                                         if false it will read the output of aprevious search stored in the file ef_pipe_res.dat.
