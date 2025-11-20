@@ -213,13 +213,23 @@ y
 %g
 '''
 
+merge_command = '''19
+list_evt.txt
+0
+10000000000
+merged_AB.evt
+n
+n
+'''
+
 
 def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32, 
                         unit='A',
                         orbitfile=None,
                         actual_search=True,
                         t_ref=0.0,
-                        nudot=0.0):
+                        nudot=0.0,
+                        results=None):
     """It finds the spin frequency using epoch folding
 
     Args:
@@ -235,6 +245,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
                                         Defaults to True.
         t_ref (float, optional): reference time for folding. Defaults to 0.0.
         nudot (float, optional): frequency derivative. Defaults to 0.
+        results (np.array, optional): if given it will append the results to this array. Defaults to None.
 
     Raises:
         FileExistsError: FileExistsError in case the orbit file is given but not found
@@ -246,8 +257,10 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
     if actual_search:
         with open('list_evt.txt', 'w') as ff:
             if unit == 'AB':
-                ff.write('sourceA.evt\n')
-                ff.write('sourceB.evt')
+                with open('timing_cmd.txt', 'w') as ff:
+                    ff.write(merge_command)
+                run()
+                ff.write('merged_AB.evt\n')
             else:
                 ff.write('source%s.evt' % unit)
 
@@ -267,6 +280,8 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
     plot_periodogram()
 
     x = np.loadtxt('ef_pipe_res.dat', dtype=np.double)
+    
+    results = x if results is None else np.vstack((results, x))
 
     return x[2]
 
