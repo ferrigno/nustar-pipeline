@@ -257,8 +257,8 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
     if actual_search:
         with open('list_evt.txt', 'w') as ff:
             if unit == 'AB':
-                with open('timing_cmd.txt', 'w') as ff:
-                    ff.write(merge_command % (min_en, max_en))
+                with open('timing_cmd.txt', 'w') as f1:
+                    f1.write(merge_command % (min_en, max_en))
                 run()
                 ff.write('merged_AB.evt\n')
             else:
