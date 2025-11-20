@@ -281,7 +281,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
 
     x = np.loadtxt('ef_pipe_res.dat', dtype=np.double)
     
-    results = x if results is None else np.vstack((results, x))
+    results = x
 
     return x[2]
 
