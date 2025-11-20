@@ -215,8 +215,8 @@ y
 
 merge_command = '''19
 list_evt.txt
-0
-10000000000
+%f
+%f
 merged_AB.evt
 n
 n
@@ -245,7 +245,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
                                         Defaults to True.
         t_ref (float, optional): reference time for folding. Defaults to 0.0.
         nudot (float, optional): frequency derivative. Defaults to 0.
-        results (np.array, optional): if given it will append the results to this array. Defaults to None.
+        results (list, optional): if given it will append the results to this list. Defaults to None.
 
     Raises:
         FileExistsError: FileExistsError in case the orbit file is given but not found
@@ -258,7 +258,7 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
         with open('list_evt.txt', 'w') as ff:
             if unit == 'AB':
                 with open('timing_cmd.txt', 'w') as ff:
-                    ff.write(merge_command)
+                    ff.write(merge_command % (min_en, max_en))
                 run()
                 ff.write('merged_AB.evt\n')
             else:
@@ -280,8 +280,9 @@ def get_efold_frequency(nu_min, nu_max, min_en=3., max_en=20., n_bins=32,
     plot_periodogram()
 
     x = np.loadtxt('ef_pipe_res.dat', dtype=np.double)
-    
-    results = x
+    if results is not None:
+        for xx in x:
+            results.append(xx)   
 
     return x[2]
 
