@@ -173,7 +173,7 @@ def plot_periodogram():
         for ll in qdp_lines[2:]:
 
             ff.write(ll)
-        ff.write('\n')
+        ff.write('\nquit\n')
 
     run("qdp tmp.qdp")
     from IPython.display import Image
