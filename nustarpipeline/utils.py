@@ -1515,7 +1515,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
                                        This is used also as a range for the centroid search from (1-e_treshold)*e_centroid to
                                        (1+e_treshold)*e_centroid Defaults to 0.3.
         division_derivative_order (int, optional): order of the derivative to search for the division, if 2 it searches a flex. Defaults to 2.
-        max_n_high_lines (int, optional): do not use more gaussians thn this. Defaults to 2.
+        max_n_high_lines (int, optional): do not use more gaussians than this. Defaults to 2.
         forced_gaussian_centroids (list, optional): you can force the initial centroid energies with this parameter. Defaults to [].
         forced_gaussian_amplitudes (list, optional): you can force the initial amplitudes with this parameter, if the length of the list
                                                     is different from the one of forced_gaussian_centroids, it is unused. Defaults to [].
@@ -1806,7 +1806,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     p_value = 0
     old_p_value=0
 
-    while p_value <= threshold_p_value and np.fabs(p_value - old_p_value) <  threshold_p_value/4 :
+    while p_value <= threshold_p_value and np.fabs(p_value - old_p_value) <  np.abs(threshold_p_value/4):
         poly_mod = PolynomialModel(prefix='poly_', degree=running_degree_pol)
         pars = poly_mod.guess(pf, x=en, degree=running_degree_pol)
         mod = poly_mod
@@ -1832,7 +1832,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         logger.info('poly_deg %d chi2 %f dof %d p-value %g p-value difference %g' % \
                      (running_degree_pol , out.chisqr, out.nfree, p_value, np.fabs(p_value - old_p_value)))
         running_degree_pol += 1
-        if running_degree_pol > 7 or (out.ndata - out.nfree) <= 1:
+        if running_degree_pol > 7 or (out.ndata - out.nfree) <= 1 or degree_pol > 0:
             logger.info('Reached maximum polynomial degree')
             break
 
