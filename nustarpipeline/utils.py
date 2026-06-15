@@ -513,6 +513,9 @@ def make_enphase(freq,  min_en=3., max_en=70., en_step=0.5, n_bins=32,
             run()
             shutil.copy('%s%s_ENPHASE.fits' % (tt, unit), '%s%s_ENPHASE_%03d.fits' % (tt, unit, n_bins))
 
+def normalize(vec):
+    return (vec - np.mean(vec)) / np.std(vec)
+
 
 def pad_matrices_with_zeros(x1_min, x1_max, pp1, dpp1, x2_min, x2_max, pp2, dpp2, tolerance=1e-2):
     '''
@@ -1597,12 +1600,10 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
         amplitude = [[0., -1., 1.]]
         n_gauss = 1
 
-
     e_turn = 0
 
-    #We start building the outputdictionary
+    # We start building the outputdictionary
     output_dict = {}
-
 
     if make_double_fit:
         if division_derivative_order == 2:
@@ -1645,8 +1646,6 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
             else:
                 amplitude = [[0*ee,-2,2] for ee in forced_gaussian_centroids ]
             n_gauss = len(center)
-
-
 
     pulsed_fit_low, deg_poly_low = fit_pulsed_frac(ee_pulsed[ind_low],dee_pulsed[ind_low],
                                         pulsed_frac[ind_low], dpulsed_frac[ind_low], n_gauss=n_gauss,
@@ -1697,7 +1696,7 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
             amplitude = []
             n_gauss = 0
 
-        #print(center,sigma,amplitude)
+        # print(center,sigma,amplitude)
         logger.info('We use %d points in the high-energy' % np.sum(ind_high))
         high_poly_deg = poly_deg[-1]
 
@@ -1745,14 +1744,12 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
     if save_plot:
         global_fig.savefig(stem+'pulsed_fitted.pdf')
 
-
-
     return output_dict
 
-
-def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center=[],
-                    sigma=[], amplitude=[],
-                    plot_final=True, ylabel = 'PF', print_results=True, y_lim=[0,1.1], x_lim=[3,70], threshold_p_value=1e-4):
+def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, 
+                    center=[], sigma=[], amplitude=[],
+                    plot_final=True, ylabel='PF', print_results=True, 
+                    y_lim=[0, 1.1], x_lim=[3, 70], threshold_p_value=1e-4):
     '''
     this function will fit an input energy range of the pulse profile.
     the fitting function will be a simple polynomial + gaussian
@@ -1804,9 +1801,11 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
         running_degree_pol = 1
 
     p_value = 0
-    old_p_value=0
+    old_p_value = 0
 
-    while p_value <= threshold_p_value and np.fabs(p_value - old_p_value) <  np.abs(threshold_p_value/4):
+    while p_value <= threshold_p_value and \
+           np.fabs(p_value - old_p_value) < threshold_p_value / 4:
+            
         poly_mod = PolynomialModel(prefix='poly_', degree=running_degree_pol)
         pars = poly_mod.guess(pf, x=en, degree=running_degree_pol)
         mod = poly_mod
@@ -1822,9 +1821,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
                                                 max=amplitude[N - 1][2])
             mod = mod + gauss
 
-
-
-        #initialfit = mod.eval(pars, x=en)
+        # initialfit = mod.eval(pars, x=en)
 
         out = mod.fit(pf, pars, x=en, weights = 1./dpf)
         old_p_value = p_value
@@ -1908,7 +1905,7 @@ def fit_pulsed_frac(en, den, pf, dpf, stem=None, degree_pol=4, n_gauss=0, center
     with open(stem+'.json', 'w') as jf:
         out.params.dump(jf, cls=NpEncoder)
 
-    return out, running_degree_pol-1 #(it is increase in the while after setting the degree)
+    return out, running_degree_pol-1  # (it is increase in the while after setting the degree)
 
 
 def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_jump=500, plot_corner=True, print_file=True,
@@ -1993,7 +1990,7 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
         var_names = [tmp_var_names[i] for i in range(n_pars)]
         # print(var_names, len(var_names))
         explore.var_names = var_names
-        #TODO put it in json output and reconstruct
+        # TODO put it in json output and reconstruct
 
         json_dict = json.loads(json_string)
         if 'extra' in json_dict:
@@ -2071,7 +2068,6 @@ def explore_fit_mcmc(model_fitted, pars=[], hm_steps=7000, hm_walkers=2000, hm_j
                 o_f_emcee.write(fmt(name, err_m3, err_m2, err_m1, median, err_p1, err_p2, err_p3) + '\n')
 
             o_f_emcee.close()
-
 
         flatchain_fits= Table.from_pandas(explore.flatchain)
         if stem != '':
@@ -2576,75 +2572,118 @@ def write_orbit_file_from_gbm_page(url, file_name='orbit.dat',
             logger.info('%s %s' % (kk , orbit[kk]))
     return file_name
 
-def get_cross_correlation(pp, plot=False, n_to_fit = 3):
+
+def get_different_correlations(pp, dpp, ee_pulsed, plot=False, n_to_fit=3, method=None, xrange=None, window = None):
     """makes the cross correlation and lags of a matrix by fitting a Gaussian plus constant to the peak of the
     correlation vector
-
     Args:
         pp (numpy array): the pulse profile from the energy or the time-phase matrix
         plot (bool, optional): if making debug plots. Defaults to False.
         n_to_fit (int, optional): number of bins to use for the fit on each side of the peak. Defaults to 3.
-
+        method (string, optionel): default is None (uses all pulses, except the one in use).
+                                    if method == 'moving': you correlate each matrix element[i] with element[i-1]
+                                    if method == 'range': you correlate with the mean pp of an energy range
+                                    if method == 'window': you select the N profiles around your profile to correlate with
+        xrange (tuple, len == 2): default is None. To be provided if method == 'range' (e.g. xrange = [5.0,6.0])
+    Raises:
+        ValueError: if the range is not provided with the method 'range'
+        ValueError: if the provided range is not a tuple or length =! 2
+        ValueError: if the given method is wrong
     Returns:
         numpy arrays: lag, correlation
     """
 
     from lmfit.models import PolynomialModel, GaussianModel
     poly_mod = PolynomialModel(prefix='poly_', degree=0)
-    gauss = GaussianModel(prefix='g'  + '_')
-
-    n_pulse=pp.shape[1]
-    if n_to_fit > n_pulse/3:
-        logger.warning('The pulse has size %s and you try to use %d points' %(n_pulse, 2*n_to_fit+1))
+    gauss = GaussianModel(prefix='g' + '_')
+    n_pulse = pp.shape[1]
+    if n_to_fit > n_pulse / 3:
+        logger.warning('The pulse has size %s and you try to use %d points' % (n_pulse, 2 * n_to_fit + 1))
 
     correlation = []
     lag = []
-    for i in range(pp.shape[0]):
 
-        x = (pp[i, :] - np.mean(pp[i, :])) / np.std(pp[i, :])
-        y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
-        y = (y - np.mean(y)) / np.std(y)
-        corr = np.correlate(np.tile(x, 2), y) / len(x)
+    for i in range(pp.shape[0]):
+        if method is None:
+            x = normalize(pp[i])
+            y = np.sum(pp[0:i, :], 0) + np.sum(pp[i + 1:, :], 0)
+            y = normalize(y)
+            corr = np.correlate(np.tile(x, 2), y) / len(x)
+        elif method == 'range':
+            if xrange is None:
+                raise ValueError("Enrange must be provided when using method 'Erange'")
+
+            if not isinstance(xrange, (list, tuple)) or len(xrange) < 2:
+                raise ValueError("range must be a list or tuple with at least two elements")
+            x = normalize(pp[i])
+            emin = xrange[0]
+            emax = xrange[1]
+            pp_ref = partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
+            y = normalize(pp_ref)
+            corr = np.correlate(np.tile(x, 2), y) / len(x)
+        elif method == 'moving':
+            new = pp[i, :]
+            x = normalize(new)
+            if i == 0:
+                corr = np.correlate(x, x) / len(x)
+                lag.append(0)
+                correlation.append(1)
+                continue
+            else:
+                ref = pp[i - 1, :]
+                y = normalize(ref)
+                corr = np.correlate(np.tile(x, 2), y) / len(x)
+        elif method == 'window':
+            new = pp[i, :]
+            x = normalize(new)
+            start = max(0, i - window)
+            end = min(pp.shape[0] -1, i + window)
+            emin = ee_pulsed[np.where(ee_pulsed == ee_pulsed[start])][0]
+            emax = ee_pulsed[np.where(ee_pulsed == ee_pulsed[end])][0]
+            profiles_window = partial_profiles(emin, emax, ee_pulsed, pp, dpp, plot=False)[0]
+            y = normalize(profiles_window)
+            corr = np.correlate(np.tile(x, 2), y) / len(x)
+
+
+        else:
+            raise ValueError(f'The called method {method} is not defined, you can provide: None, range, moving')
 
         i_max = np.argmax(corr)
 
-        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x) :
-            to_fit =  corr[i_max-n_to_fit:i_max+n_to_fit+1]
+        if i_max - n_to_fit >= 0 and i_max + n_to_fit <= len(x):
+            to_fit = corr[i_max - n_to_fit:i_max + n_to_fit + 1]
         elif i_max - n_to_fit < 0:
             logger.debug('First')
-            to_fit = np.concatenate([corr[i_max-n_to_fit-1:-1], corr[0:i_max+n_to_fit+1]])
+            to_fit = np.concatenate([corr[i_max - n_to_fit - 1:-1], corr[0:i_max + n_to_fit + 1]])
         else:
             logger.debug('Last !')
-            to_fit = np.concatenate([corr[i_max-n_to_fit:], corr[1:i_max+n_to_fit-len(x)+1]])
-        logger.debug("Check vector %f %f " %( corr[0], corr[-1]) )
+            to_fit = np.concatenate([corr[i_max - n_to_fit:], corr[1:i_max + n_to_fit - len(x) + 1]])
+        logger.debug("Check vector %f %f " % (corr[0], corr[-1]))
 
-        x_to_fit = np.arange(i_max-n_to_fit,i_max+n_to_fit+1, dtype=float)
-
-        #for aa,bb in zip(x_to_fit, to_fit):
-        #    print(aa,bb)
+        x_to_fit = np.arange(i_max - n_to_fit, i_max + n_to_fit + 1, dtype=float)
 
         pars = poly_mod.guess(to_fit, x=x_to_fit, degree=0)
         mod = poly_mod
 
         pars.update(gauss.make_params())
-        pars['g' +  '_center'].set(value=float(i_max), min=i_max-n_to_fit, max=i_max+n_to_fit)
-        pars['g' +  '_sigma'].set(value=1., min=0, max=n_to_fit)
-        pars['g' +  '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2*np.max(to_fit))
+        pars['g' + '_center'].set(value=float(i_max), min=i_max - n_to_fit, max=i_max + n_to_fit)
+        pars['g' + '_sigma'].set(value=1., min=0, max=n_to_fit)
+        pars['g' + '_amplitude'].set(value=np.max(to_fit), min=0.0, max=2 * np.max(to_fit))
         mod = mod + gauss
 
         out = mod.fit(to_fit, pars, x=x_to_fit)
 
         correlation.append(np.max(out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))))
-        lag.append(out.best_values['g' +  '_center'])
+        lag.append(out.best_values['g' + '_center'])
 
         if plot:
             import matplotlib.pyplot as plt
-            plt.figure(figsize=(6, 6*(5**.5 - 1)/2.))
+            plt.figure(figsize=(6, 6 * (5 ** .5 - 1) / 2.))
             plt.subplot(1, 2, 1)
             plt.plot(x_to_fit, to_fit, label='X-corr values', color='blue', marker='o', linestyle='')
-            plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1],100),
-                                 out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
-                                 , label='X-corr fit', color='orange')
+            plt.plot(np.linspace(x_to_fit[0], x_to_fit[-1], 100),
+                     out.eval(x=np.linspace(x_to_fit[0], x_to_fit[-1], 100))
+                     , label='X-corr fit', color='orange')
 
             plt.title('correlation')
             plt.axvline(lag[-1])
@@ -2661,57 +2700,92 @@ def get_cross_correlation(pp, plot=False, n_to_fit = 3):
 
     return lag, np.array(correlation)
 
+
 def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_simul=100,
-			    trimlowlimit=default_trimmed_limit, trimhighlimit=default_trimmed_limit,
-                            use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
-                            margin=0.1, debug_indexes=[], distance_factor=1.5,
-                            read=False, output_file=None):
+                                     trimlowlimit=default_trimmed_limit, trimhighlimit=default_trimmed_limit,
+                                     use_poisson=False, n_to_fit=3, debug_plot=False, stem=None, title='',
+                                     margin=0.1, debug_indexes=[], distance_factor=1.5,
+                                     read=False, output_file=None, method=None, xrange=None, window=None,
+                                     kind='E'):
     """Makes the cross correlation of each pulse in the matrix with the average of the rest of the matrix
 
     Args:
         pp (numpy array): pulse profile from the energy-phase matrix
-        dpp (numpy array): pulse profile errors from the energy-phase matrix erro
+        dpp (numpy array): pulse profile errors from the energy-phase matrix error
         ee_pulsed (list, optional): energy scale (only for plotting). Defaults to [].
         dee_pulsed (list, optional): energy scale uncertainty (only for plotting). Defaults to [].
         n_simul (int, optional): number of simulations to compute the error. Default is 100.
-        trimlowlimit (float,optional): low limit for computing trimmed standard deviation. Default is 0.1.
-	trimhighlimit (float,optional): high limit for computing trimmed standard deviation. Default is 0.1.
-	use_poisson (bool, optional): If using Poisson error. Default is False.
+        trimlowlimit (float, optional): low limit for computing trimmed standard deviation. Default is 0.1.
+        trimhighlimit (float, optional): high limit for computing trimmed standard deviation. Default is 0.1.
+        use_poisson (bool, optional): If using Poisson error. Default is False.
         n_to_fit (int, optional): number of bins to fit the peak on each side of the maximum cross correlation. Defaults to 3.
         debug_plot (bool, optional): if making debug plots for correlation. Defaults to False.
-        stem (_type_, optional): If not nome, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
+        stem (str, optional): If not None, it saves the plot with this prefix adding _lag_correlation.png. Defaults to None.
         title (str, optional): Title of the plot. Defaults to ''.
         margin (float, optional): parameter to realign the phases, see the align_phases function.
-        distance_factor (float, optional): parameter to realign phases, see align_phases
-        debug_indexes (list, ptional): indexes to perform debug output for phase_align. Defaults to [].
+        distance_factor (float, optional): parameter to realign phases, see align_phases.
+        debug_indexes (list, optional): indexes to perform debug output for phase_align. Defaults to [].
+        method (string, optional): default is None, computes correlation with all pulses except the one considered.
+                                    if method == 'moving': you correlate each matrix element[i] with element[i-1]
+                                    if method == 'xrange': you correlate with the mean pp of an input range
+                                    if method == 'window': you select the N profiles around your profile to correlate with.
+        range_en (tuple, optional): to be provided if method == 'range' (e.g. range = [5.0,6.0]).
+        kind (str, optional): it we plot _E_nergy- or _T_ime-Phase matrix (default: 'E', energy-phase)
 
     Raises:
-        ValueError: Value Error if the energy scale does not match the matrix when plotting
+        ValueError: if the Energy range is not provided with the method 'range'
+        ValueError: if the provided Energy range is not a tuple or length != 2
+        ValueError: if the given method is wrong
 
     Returns:
         numpy arrays: lags, lag_errors, correlations, correlation_errors
     """
 
+    common_args = {
+        'pp': pp,
+        'dpp': dpp,
+        'ee_pulsed': ee_pulsed,
+        'n_to_fit': n_to_fit,
+    }
+
+    # Load data if required
     if output_file is not None and read is True:
         if os.path.isfile(output_file):
             with open(output_file) as ff:
                 first_line = ff.readline()
             if first_line.startswith('lag'):
-                lags, lag_errors, correlations, correlation_errors =  \
+                lags, lag_errors, correlations, correlation_errors = \
                     np.loadtxt(output_file, unpack=True, skiprows=1)
             else:
-                _,_, lags, lag_errors, correlations, correlation_errors =  \
+                _, _, lags, lag_errors, correlations, correlation_errors = \
                     np.loadtxt(output_file, unpack=True, skiprows=1)
             return lags, lag_errors, correlations, correlation_errors
         else:
             logger.warning(f'{output_file} is not a file, recomputing lags')
 
+    # Call get_different_correlations based on the method
+    if method is None:
+        lags, correlations = get_different_correlations(**common_args)
+    elif method == 'range':
+        if xrange is None:
+            raise ValueError("Enrange must be provided when using method 'Erange'")
+        if not isinstance(xrange, (list, tuple)) or len(xrange) < 2:
+            raise ValueError("Enrange must be a list or tuple with at least two elements")
+        lags, correlations = get_different_correlations(**common_args, method=method, xrange=xrange)
+    elif method == 'moving':
+        lags, correlations = get_different_correlations(**common_args, method=method)
+    elif method == 'window':
+        if window is None:
+            raise ValueError("The window size must be provided for the 'window' method")
+        lags, correlations = get_different_correlations(**common_args, method=method, window=window)
+    else:
+        raise ValueError(f'The called method {method} is not defined, you can provide: None, range, moving, window')
 
-    lags, correlations = get_cross_correlation(pp, n_to_fit=n_to_fit, plot=debug_plot)
-
+    # Initialize arrays for storing simulated lags and correlations
     fake_lags = np.empty([n_simul, pp.shape[0]], dtype=float)
     fake_corrs = np.empty([n_simul, pp.shape[0]], dtype=float)
 
+    # Run simulations to estimate errors
     for i in range(n_simul):
         if use_poisson:
             fake_pp = random.poisson(pp)
@@ -2719,68 +2793,101 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             fake_pp = random.normal(pp, dpp)
         debug = False
         if i in debug_indexes:
-            debug=True
-        fake_lags[i, :], fake_corrs[i, :] = get_cross_correlation(fake_pp, n_to_fit=n_to_fit, plot= (debug_plot & debug))
+            debug = True
+        if method is None:
+            fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
+                                                                           plot=(debug_plot & debug))
+        elif method == 'range':
+            fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
+                                                                           plot=(debug_plot & debug), method=method,
+                                                                           xrange=xrange)
+        elif method == 'moving':
+            fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
+                                                                           plot=(debug_plot & debug), method=method)
+        elif method == 'window':
+            fake_lags[i, :], fake_corrs[i, :] = get_different_correlations(fake_pp, dpp, ee_pulsed, n_to_fit=n_to_fit,
+                                                                           plot=(debug_plot & debug), method=method,
+                                                                           window=window)
+        else:
+            raise ValueError(
+                f'The called method {method} is not defined, you can provide: None, range, moving, window')
 
-
+    # Align the simulated lags
     for i in range(fake_lags.shape[1]):
         debug = False
         if i in debug_indexes:
-            debug=True
-        fake_lags[:,i] = align_phases(fake_lags[:,i], debug=debug, label='%.1f kev' % (ee_pulsed[i]), margin=margin,
-                                      distance_factor=distance_factor )
+            debug = True
+        fake_lags[:, i] = align_phases(fake_lags[:, i], debug=debug, label='%.1f kev' % (ee_pulsed[i]),
+                                       margin=margin,
+                                       distance_factor=distance_factor)
 
+    # Compute error propagation (standard deviations) based on the simulations
+    lag_errors = corrected_trimmed_std((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
+    lag_checks = trimmed_mean((fake_lags), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
+    correlation_errors = corrected_trimmed_std((fake_corrs), axis=0, limits=(trimlowlimit, trimhighlimit), relative=True)
 
-    lag_errors = corrected_trimmed_std( (fake_lags), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
-    lag_checks = trimmed_mean(( fake_lags), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
-    correlation_errors = corrected_trimmed_std(  (fake_corrs), axis=0, limits=(trimlowlimit,trimhighlimit), relative=True)
+    # Correct any lags that are out of range
+    lags[lags > 0.5] -= 1.0
+    lag_checks[lag_checks > 0.5] -= 1.0
+    lags[lags < -0.5] += 1.0
+    lag_checks[lag_checks < -0.5] += 1.0
 
-    lags[lags>0.5] -= 1.0
-    lag_checks[lag_checks>0.5] -= 1.0
-
-    lags[lags<-0.5] += 1.0
-    lag_checks[lag_checks<-0.5] += 1.0
-
+    # Save results to file if requested
     if output_file is not None:
         with open(output_file, 'w') as ff:
-            ff.write('ee dee lag lag_error correlation correlation_error\n')
+            ff.write(' ee dee lag lag_error correlation correlation_error\n')
             for ee, dee, x, y, z, t in zip(ee_pulsed, dee_pulsed, lags, lag_errors, correlations, correlation_errors):
-                ff.write('%e %e %e %e %e %e\n' % (ee, dee, x,y,z,t) )
+                ff.write('%e %e %e %e %e %e\n' % (ee, dee, x, y, z, t))
 
+    # Debug plot if requested
     if debug_plot:
         for i in range(fake_lags.shape[1]):
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(6, 8))
-            ax1.hist(fake_lags[:,i], bins=int(n_simul/5))
+            ax1.hist(fake_lags[:, i], bins=int(n_simul / 5))
             ax1.set_xlabel('Lags')
             ax1.set_title('%.1f keV' % ee_pulsed[i])
-            ax2.hist(fake_corrs[:,i], bins=int(n_simul/5))
+            ax2.hist(fake_corrs[:, i], bins=int(n_simul / 5))
             ax1.set_ylabel('Correlations')
 
-
+    # Save plot with stem if requested
     if stem is not None:
         if len(ee_pulsed) != len(lags):
-
             raise ValueError('You should provide energy vectors with size %d to plot, but was %d' % \
                              (len(lags), len(ee_pulsed)))
 
         fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(4.5, 7), sharex=True, gridspec_kw={'height_ratios': [1, 1],
-                                                                              'hspace': 0.0, 'right':0.99, 'left':0.2})
+                                                                                         'hspace': 0.0, 'right': 0.99,
+                                                                                         'left': 0.2})
 
         cc = iter(plt.cm.viridis(np.linspace(0, 1, 5)))
-        ax1.errorbar(ee_pulsed, correlations, xerr=dee_pulsed, yerr=correlation_errors, marker='.', linestyle='',color = next(cc))
+        ax1.errorbar(ee_pulsed, correlations, xerr=dee_pulsed, yerr=correlation_errors, marker='.', linestyle='',
+                     color=next(cc))
         ax1.set_title(title)
         ax1.set_ylabel('Correlation')
-        ax2.set_xscale('log')
-        ax1.set_xscale('log')
-        ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='',color = next(cc))
+        if kind == 'E':
+            ax2.set_xscale('log')
+            ax1.set_xscale('log')
+        ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='', color=next(cc))
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
 
         ax2.set_ylabel('Lag (phase units)')
-        ax2.set_xlabel('Energy (keV)')
-        fig.savefig(stem+'_lag_correlation.png' )
+        if kind == 'E':
+            ax2.set_xlabel('Energy (keV)')
+        elif kind == 'T':
+            ax2.set_xlabel('Time')
+            
+        if method is not None:
+            stem2 = str(method)
+            fig.savefig(stem + '_' + stem2 + '_lag_correlation.png')
+        else:
+            fig.savefig(stem + '_lag_correlation.png')
 
     return lags, lag_errors, correlations, correlation_errors
+
+
+
+
 
 
 def retrieve_nh(srcname):
@@ -2812,7 +2919,7 @@ def retrieve_nh(srcname):
 
 
 def find_sudden_changes(
-        input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False
+        input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False, degree = 2
     ):
     """ Find sudden changes/edges into a spectrum using Bayesian blocks (Scargle et al. 2013).
         It is possible to use a logarithmic scaling for the energies.
@@ -2826,6 +2933,7 @@ def find_sudden_changes(
         logscale_e: If True, the energies are first transformed into logarithmic space before the bayesian blocks search
         use_ncp_prior: If True, ncp prior is used for normally distributed point measurements
         poly_detrend: If True, detrenting is first conducted using a polynomial fit, before the bayesian blocks search
+        k = coefficient for smoothing function
 
     Returns:
         array containing the energy values of edges
@@ -2842,7 +2950,7 @@ def find_sudden_changes(
         de = input_de
 
     if poly_detrend:
-        smoothing = interpolate.UnivariateSpline(e, input_y, w=1./input_dy, k=3)
+        smoothing = interpolate.UnivariateSpline(e, input_y, w=1./input_dy, k=degree)
         y = input_y - smoothing(e)
         dy = input_dy
     else:

@@ -66,7 +66,7 @@ def plot_matrix_as_image(ee, pp, kind='E', normalize=True,outfile=None, cmap=mat
     cs.cmap.set_under('k')
     cs.set_clim(np.min(levels), np.max(levels))
     if colorbar:
-        cb = plt.colorbar(cs, ax=axis, cax= axis_cb)
+        cb = plt.colorbar(cs, ax=axis, cax=axis_cb)
 
     if energy_on_y:
         axis.set_xlabel('Phase')
@@ -625,7 +625,6 @@ _=utils.plot_all_paper(pp, ee_pulsed,dee_pulsed,
     
     return fig
 
-
 def partial_profiles(Emin, Emax, ee, pp, dpp,
                      kind='E', plot=True,
                      normalize=False, boundaries=True, axis=None, double_plot=True, stem=''):
@@ -643,9 +642,9 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
 
     if Emin is not None and Emax is not None:
         if boundaries:
-            indexes = np.where((Emin <= ee) & (ee <= Emax))
+            indexes = np.where(( ee >= Emin) & (ee <= Emax))
         else:
-            indexes = np.where((Emin < ee) & (ee < Emax))
+            indexes = np.where((ee > Emin) & (ee < Emax))
     elif Emin is None:
         if boundaries:
             indexes = np.where(ee <= Emax)
@@ -703,9 +702,8 @@ def partial_profiles(Emin, Emax, ee, pp, dpp,
     if stem != '':
         fig.savefig(f'{stem}_{Emin:.2f}_{Emax:.2f}.pdf')
 
-
-
     return summed_p, summed_dp
+
 
 
 def plot_Eprofiles(ranges, ee, pp, dpp, norm=True, stem='tot_profiles'):
