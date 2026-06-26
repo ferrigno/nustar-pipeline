@@ -1729,17 +1729,16 @@ def elaborate_pulsed_fraction(ee_pulsed, dee_pulsed, pulsed_frac, dpulsed_frac, 
 
     output_dict.update({'pulsed_fit_high': pulsed_fit_high,
                         'deg_poly_high': deg_poly_high,
-                       'e_turn' : e_turn})
-
-
-
+                        'e_turn' : e_turn})
+    
     global_fig = plot_pf(ee_pulsed, dee_pulsed,
             pulsed_frac, dpulsed_frac,
             e_turn, pulsed_fit_low, pulsed_fit_high,
             noFe,
             forced_gaussian_centroids,
             ylabel=ylabel, y_lim=y_lim,
-            title=title, ax1=ax1, ax2=ax2)
+            title=title, ax1=ax1, ax2=ax2, 
+            output_data=False)
 
     if save_plot:
         global_fig.savefig(stem+'pulsed_fitted.pdf')
@@ -2727,7 +2726,7 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         debug_indexes (list, optional): indexes to perform debug output for phase_align. Defaults to [].
         method (string, optional): default is None, computes correlation with all pulses except the one considered.
                                     if method == 'moving': you correlate each matrix element[i] with element[i-1]
-                                    if method == 'xrange': you correlate with the mean pp of an input range
+                                    if method == 'range': you correlate with the mean pp of an input range
                                     if method == 'window': you select the N profiles around your profile to correlate with.
         range_en (tuple, optional): to be provided if method == 'range' (e.g. range = [5.0,6.0]).
         kind (str, optional): it we plot _E_nergy- or _T_ime-Phase matrix (default: 'E', energy-phase)
@@ -2867,10 +2866,16 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
         if kind == 'E':
             ax2.set_xscale('log')
             ax1.set_xscale('log')
+            ax1.set_xlim([ee_pulsed[0]-dee_pulsed[0], ee_pulsed[-1] + dee_pulsed[-1]])
         ax2.errorbar(ee_pulsed, lags, xerr=dee_pulsed, yerr=lag_errors, marker='.', linestyle='', color=next(cc))
         if debug_plot:
             ax2.scatter(ee_pulsed, lag_checks, marker='o', color='green')
-
+        if method == 'range':
+            ax1.axvline(xrange[0], color='red', linestyle='--')
+            ax1.axvline(xrange[1], color='red', linestyle='--')
+            ax2.axvline(xrange[0], color='red', linestyle='--')
+            ax2.axvline(xrange[1], color='red', linestyle='--')
+            
         ax2.set_ylabel('Lag (phase units)')
         if kind == 'E':
             ax2.set_xlabel('Energy (keV)')
@@ -2884,11 +2889,6 @@ def get_cross_correlation_with_error(pp, dpp, ee_pulsed=[], dee_pulsed=[], n_sim
             fig.savefig(stem + '_lag_correlation.png')
 
     return lags, lag_errors, correlations, correlation_errors
-
-
-
-
-
 
 def retrieve_nh(srcname):
     '''
@@ -2916,7 +2916,6 @@ def retrieve_nh(srcname):
     nh = float(nh) / 1.0e22
     nh = round(nh, 3)
     return nh
-
 
 def find_sudden_changes(
         input_e,input_y,input_de,input_dy, p0 = 0.05, logscale_e = False, use_ncp_prior = False, poly_detrend= False, degree = 2

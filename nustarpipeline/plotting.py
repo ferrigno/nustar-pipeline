@@ -322,8 +322,15 @@ def plot_pf(ee_pulsed, dee_pulsed,
     if forced_gaussian_centroids is not None:
         if noFe is False:
             ax1.axvline(6.5, 0,1, linestyle='--', color='cyan')
+            if output_data:
+                with open('forced_gaussian_centroids.txt', 'w') as f:
+                    f.write("#energy\n")
+                    f.write(f"6.5\n")
         for x in forced_gaussian_centroids:
             ax1.axvline(x, 0,1, linestyle='--', color='cyan')
+            if output_data:
+                with open('forced_gaussian_centroids.txt', 'a') as f:
+                    f.write(f"{x}\n")
 
     if output_data:
         with open('pulsed_fraction.txt', 'w') as f:
