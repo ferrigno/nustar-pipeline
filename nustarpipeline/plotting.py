@@ -256,7 +256,7 @@ def plot_pf(ee_pulsed, dee_pulsed,
             noFe, 
             forced_gaussian_centroids,
             ylabel='PF', y_lim=[-0.1, 1.1],
-            title=None, ax1=None, ax2=None, scale='linear'):
+            title=None, ax1=None, ax2=None, scale='linear', output_data=False):
     """Utility function to plot the pulsed fraction
 
     Args:
@@ -275,6 +275,7 @@ def plot_pf(ee_pulsed, dee_pulsed,
         ax1 (_type_, optional): axis to draw the PF (if None it makes a new figure). Defaults to None.
         ax2 (_type_, optional): axis to draw residuals (if None it makes a new figure). Defaults to None.
         scale (str, optional): x-axis scale. Defaults to 'linear'.
+        output_data (bool, optional): if True it saves the data in text files. Defaults to False.
 
     Returns:
         OBJ: the current figure instance
@@ -324,6 +325,24 @@ def plot_pf(ee_pulsed, dee_pulsed,
         for x in forced_gaussian_centroids:
             ax1.axvline(x, 0,1, linestyle='--', color='cyan')
 
+    if output_data:
+        with open('pulsed_fraction.txt', 'w') as f:
+            f.write("#energy denergy pulsed_fraction dpulsed_fraction\n")
+            for i in range(len(ee_pulsed)):
+                f.write(f"{ee_pulsed[i]} {dee_pulsed[i]} {pulsed_frac[i]} {dpulsed_frac[i]}\n")
+        with open('pulsed_fraction_fit.txt', 'w') as f:
+            f.write("#energy fit poly_only\n")
+            for i in range(np.sum(ind_low)):
+                f.write(f"{ee_pulsed[ind_low][i]} {pulsed_fit_low.best_fit[i]} {comps_low['poly_'][i]}\n")
+            f.write('#high E\n')
+            for i in range(np.sum(ind_high)):
+                f.write(f"{ee_pulsed[ind_high][i]} {pulsed_fit_high.best_fit[i]} {comps_high['poly_'][i]}\n")
+        with open('residuals.txt', 'w') as f:
+            f.write("#energy denergy residual\n")
+            for i in range(len(ee_pulsed)):
+                f.write(f"{ee_pulsed[i]} {dee_pulsed[i]} {bb_low[i] if i < len(bb_low) else bb_high[i-len(bb_low)]} 1\n")
+
+
     ax2.set_ylabel('Residuals')
     #ax1.set_ylim(-0.1, 1)
     if e_turn>0:
@@ -331,6 +350,8 @@ def plot_pf(ee_pulsed, dee_pulsed,
     else:
         ax2.errorbar(ee_pulsed, bb_low, xerr=dee_pulsed, yerr=1., fmt='.', color=col[2])
 
+
+    
         
     ax2.axhline(y=0, color='k', linestyle='--')
     return plt.gcf()
