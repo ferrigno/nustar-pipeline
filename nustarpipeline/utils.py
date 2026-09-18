@@ -908,11 +908,15 @@ def rebin_matrix(e_min_matrix, e_max_matrix, pp_input_matrix, dpp_input_matrix,
                  background_matrix=None,
                  flip=False):
     '''
+    It rebins the matrix in energy or time to have a minimum S/N in each bin. It can rebin an input background matrix. 
+
+    
     :param e_min_matrix: array with minimum energy of each bin
     :param e_max_matrix: array with maximum energy of each bin
     :param pp_input_matrix: 2-d array with pulse profiles
     :param dpp_input_matrix: 2-d array with pulse profile uncertainties
     :param min_s_n: minimum S/N for rebin
+    :param use_counts: if True it does not divide by the number of channels in the bin
     :param only_pulsed:  it subtracts the average value before rebinning
     ;param background_matrix a couple (background, background_uncertainty)
     :param flip : boolean ; if True rebin matrix from the last channel
