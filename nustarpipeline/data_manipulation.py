@@ -108,7 +108,17 @@ def get_target_coords_extern(input_name):
     from astropy.coordinates import SkyCoord
 
     name = input_name
-    simbad = Simbad.query_object(name)
+    simbad_query = Simbad()
+    try:
+        simbad = simbad_query.query_object(name)
+    except:
+        try:
+            simbad_query.server = "simbad.harvard.edu"
+            simbad = simbad_query.query_object(name)
+        except:
+            logger.warning(f'Warning: Simbad could not resolve the object {input_name}. Returning None')
+            return None
+
     if simbad is not None and 'RA' in simbad.colnames:
         coord = SkyCoord(simbad['RA'][0], simbad['DEC'][0],
                         unit=[u.hour, u.deg])
