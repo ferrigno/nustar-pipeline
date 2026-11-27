@@ -161,24 +161,18 @@ def make_basic_fit():
 
 
 def plot_periodogram():
+    
+
     with open('ef_pipe_periodogram_f.qdp') as ff:
-        qdp_lines = ff.readlines()
-    with open('tmp.qdp', 'w') as ff:
-        ff.write(qdp_lines[0])
-        ff.write('cpd tmp.gif/GIF\n')
-        ff.write('scr white\n')
-        ff.write('ma 17 on\n')
-        ff.write('time off\n')
-        ff.write('lab f\n')
-        for ll in qdp_lines[2:]:
+        f, df, chi = np.loadtxt(ff.readlines()[5:-4], unpack=True)
 
-            ff.write(ll)
-        ff.write('\n')
-
-    run("qdp tmp.qdp")
-    from IPython.display import Image
-    from IPython.display import display
-    _ = display(Image(filename='tmp.gif', format="gif"))
+    figure = plt.figure()
+    axis = figure.gca()
+    axis.errorbar(f, chi, xerr=df, fmt='o', markersize=2)
+    axis.set_xlabel('frequency [Hz]')
+    axis.set_ylabel('chi2')
+    axis.set_xscale('linear')
+    axis.set_yscale('log')
     return
 
 

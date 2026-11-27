@@ -263,8 +263,7 @@ def get_data(obsid):
 
 def extract_counts(img, nominal_y, nominal_x, pix_region):
 	
-	from photutils import CircularAperture
-	from photutils import aperture_photometry
+	from photutils.aperture import CircularAperture, aperture_photometry
 
 	aperture = CircularAperture((nominal_x, nominal_y), r=pix_region)
 	# aperture = CircularAnnulus((nominal_x, nominal_y), r_in=pix_region, r_out=pix_region+1)
@@ -284,9 +283,8 @@ def prepare_region(unit, default_psf_arcsec=120.,
 	from astropy.wcs import WCS
 	import numpy as np
 	import matplotlib.pyplot as plt
-	# from photutils import CircularAperture
-	from photutils import CircularAnnulus
-	from photutils import aperture_photometry
+	# from photutils.aperture import CircularAperture
+	from photutils.aperture import CircularAnnulus, aperture_photometry
 	from astropy.visualization.mpl_normalize import ImageNormalize
 	from astropy.visualization import LogStretch
 	# from IPython.display import Image
