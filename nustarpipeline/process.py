@@ -648,6 +648,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
                  region_flag=False,
 				 spec_flag=False, lc_flag=False,
 				 no_ds9_flag=False, ra_back=-1, dec_back=-1, radius=120, 
+				 additional_stem='',
      			 write_baryevtfile_flag=False,
 				 filter_evt_flag=False, user_gti_file='none',
 				 repository_location=os.environ['HOME'] + '/NUSTAR/Repository',
@@ -841,7 +842,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
 			spec_bkg = outdir_base + "_spec/backgroundA.reg"
 			shutil.copy(spec_bkg, bkg_region)
 
-		cmd = "nuproducts indir=" + outdir_pipeline + " instrument=FPMA steminputs=nu" + obsid + " stemout=FPMA_%.1f_%.1f outdir=" % (
+		cmd = "nuproducts indir=" + outdir_pipeline + " instrument=FPMA steminputs=nu" + obsid + " stemout=FPMA_%.1f_%.1f" + additional_stem + " outdir=" % (
 		e_min, e_max) + outdir
 		cmd += " srcregionfile=" + src_region + " bkgextract=yes runbackscale=no binsize=%f pilow=%d pihigh=%d barycorr=yes" % (
 		t_bin, ch_min, ch_max)
@@ -871,7 +872,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
 			spec_bkg = outdir_base + "_spec/backgroundB.reg"
 			shutil.copy(spec_bkg, bkg_region)
 
-		cmd = "nuproducts indir=" + outdir_pipeline + " instrument=FPMB steminputs=nu" + obsid + " stemout=FPMB_%.1f_%.1f outdir=" % (
+		cmd = "nuproducts indir=" + outdir_pipeline + " instrument=FPMB steminputs=nu" + obsid + " stemout=FPMB_%.1f_%.1f" + additional_stem + " outdir=" % (
 		e_min, e_max) + outdir
 		cmd += " srcregionfile=" + src_region + " bkgextract=yes runbackscale=no binsize=%f pilow=%d pihigh=%d barycorr=yes" % (
 		t_bin, ch_min, ch_max)
@@ -940,7 +941,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
 				(not os.path.isfile(bkg_regionB))):
 			raise RuntimeError('You need to have region files in %s make them with the option region_flag' % outdir)
 
-		cmd = "cd " + outdir + ";nuproducts indir=../" + outdir_pipeline + " instrument=FPMA steminputs=nu" + obsid + " stemout=FPMA outdir=."  # +outdir
+		cmd = "cd " + outdir + ";nuproducts indir=../" + outdir_pipeline + " instrument=FPMA steminputs=nu" + obsid + " stemout=FPMA" + additional_stem + " outdir=."  # +outdir
 		cmd += " srcregionfile=../" + src_regionA + " bkgregionfile=../" + bkg_regionA + " bkgextract=yes runbackscale=yes cleanup=yes "
 		cmd += " lcfile=NONE bkglcfile=NONE runmkarf=yes runmkrmf=yes imagefile=NONE clobber=yes"
 
@@ -950,7 +951,7 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
 		cmd += ";cd .."
 		run(cmd)
 
-		cmd = "cd " + outdir + ";nuproducts indir=../" + outdir_pipeline + " instrument=FPMB steminputs=nu" + obsid + " stemout=FPMB outdir=."  # +outdir
+		cmd = "cd " + outdir + ";nuproducts indir=../" + outdir_pipeline + " instrument=FPMB steminputs=nu" + obsid + " stemout=FPMB" + additional_stem + " outdir=."  # +outdir
 		cmd += " srcregionfile=../" + src_regionB + " bkgregionfile=../" + bkg_regionB + " bkgextract=yes runbackscale=yes cleanup=yes "
 		cmd += " lcfile=NONE bkglcfile=NONE runmkarf=yes runmkrmf=yes imagefile=NONE clobber=yes"
 
@@ -961,10 +962,10 @@ def wrap_process(obsid, ra_src, dec_src, outdir_base, pipeline_flag=False,
 
 		run(cmd)
 
-		cmd = "optimal_binning.py " + outdir + "/FPMA_sr.pha -b " + outdir + "/FPMA_bk.pha -r " + outdir + "/FPMA_sr.rmf -a " + outdir + "/FPMA_sr.arf -e 3 -E 78"
+		cmd = "optimal_binning.py " + outdir + "/FPMA%s_sr.pha -b " % additional_stem + outdir + "/FPMA%s_bk.pha -r " % additional_stem + outdir + "/FPMA%s_sr.rmf -a " % additional_stem + outdir + "/FPMA%s_sr.arf -e 3 -E 78"
 		run(cmd)
 
-		cmd = "optimal_binning.py " + outdir + "/FPMB_sr.pha -b " + outdir + "/FPMB_bk.pha -r " + outdir + "/FPMB_sr.rmf -a " + outdir + "/FPMB_sr.arf -e 3 -E 78"
+		cmd = "optimal_binning.py " + outdir + "/FPMB%s_sr.pha -b " % additional_stem + outdir + "/FPMB%s_bk.pha -r " % additional_stem + outdir + "/FPMB%s_sr.rmf -a " % additional_stem + outdir + "/FPMB%s_sr.arf -e 3 -E 78"
 		run(cmd)
 
 	return 0
